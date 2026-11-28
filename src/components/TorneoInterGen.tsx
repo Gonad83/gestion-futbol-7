@@ -197,7 +197,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
               <CalendarDays size={13} className="text-soccer-green" /> {programa.fechas}
             </span>
             <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full" style={{ background: 'rgba(10,14,20,0.6)' }}>
-              <Clock size={13} className="text-soccer-green" /> {programa.minutos} min por partido
+              <Clock size={13} className="text-soccer-green" /> 2 tiempos de {programa.minutosPorTiempo} min · bloques de {programa.minutos}
             </span>
           </div>
         </div>

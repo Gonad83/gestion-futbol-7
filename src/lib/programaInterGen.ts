@@ -28,7 +28,10 @@ type Dia = { titulo: string; resumen: string; bloques: Bloque[] };
 
 export type Programa = {
   fechas: string;
+  /** Largo de cada bloque del calendario, no el tiempo de juego. */
   minutos: number;
+  /** Lo que dura cada uno de los dos tiempos. */
+  minutosPorTiempo: number;
   grupos: Grupo[];
   dias: Dia[];
   formato: { titulo: string; texto: string; copa: 'oro' | 'plata' }[];
@@ -44,6 +47,7 @@ export const PROGRAMAS: Record<number, Programa> = {
   2026: {
     fechas: 'Viernes 4 y sábado 5 de diciembre',
     minutos: 45,
+    minutosPorTiempo: 18,
     grupos: [
       {
         nombre: 'Grupo A',
