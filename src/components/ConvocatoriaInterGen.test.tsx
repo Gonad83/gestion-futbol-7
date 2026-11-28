@@ -2,7 +2,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import ConvocatoriaInterGen from './ConvocatoriaInterGen';
-import { contarConvocatoria, textoConvocatoria, type EstadoConvocatoria, type JugadorPlantel } from '../lib/convocatoria';
+import { contarConvocatoria, textoConvocatoria, textoConvocatorias, type EstadoConvocatoria, type JugadorPlantel } from '../lib/convocatoria';
 
 const plantel: JugadorPlantel[] = ['Ana Soto', 'Beto Rojas', 'Caco Díaz', 'Dani Vera', 'Edu Lagos'].map((name, i) => ({ id: `p${i}`, name, photo_url: null }));
 const respuestas = new Map<string, EstadoConvocatoria>([['p0', 'va'], ['p1', 'no_va'], ['p3', 'va'], ['p4', 'no_llego'], ['fuera', 'va']]);
@@ -21,6 +21,17 @@ describe('convocatoria del Inter Generaciones', () => {
     expect(texto).toContain('*Avisaron que no pueden (1)*\n- Beto Rojas');
     expect(texto).toContain('*No llegaron (1)*\n- Edu Lagos');
     expect(texto).toContain('*Sin responder (1)*\n- Caco Díaz');
+  });
+
+  it('junta las convocatorias de varios partidos en un solo texto, en orden', () => {
+    const texto = textoConvocatorias('Convocatorias Real Ebolo', [
+      { titulo: 'G16 vs Real Ebolo', cuando: 'Viernes · 19:45', respuestas },
+      { titulo: 'Real Ebolo vs G20', cuando: 'Sábado · 10:00', respuestas: new Map() },
+    ], plantel);
+    expect(texto.startsWith('📋 *Convocatorias Real Ebolo*')).toBe(true);
+    expect(texto.indexOf('*G16 vs Real Ebolo*')).toBeLessThan(texto.indexOf('*Real Ebolo vs G20*'));
+    expect(texto).toContain('*Real Ebolo vs G20*\n🗓️ Sábado · 10:00\n\n✅ *Confirmados (0)*\n\n❓ *Sin responder (5)*');
+    expect(texto.split('────────────')).toHaveLength(3);
   });
 
   it('el jugador solo cambia su respuesta; el capitán, la de todos', () => {

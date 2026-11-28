@@ -32,3 +32,13 @@ export function textoConvocatoria(titulo: string, cuando: string, plantel: Jugad
   if (faltan.length) lineas.push('', `❓ *Sin responder (${faltan.length})*`, ...faltan.map(j => `- ${j.name}`));
   return lineas.join('\n');
 }
+
+export type PartidoConvocatoria = { titulo: string; cuando: string; respuestas: Map<string, EstadoConvocatoria> };
+
+/** Las convocatorias de varios partidos, una debajo de la otra, para pegarlas de una vez en WhatsApp. */
+export function textoConvocatorias(encabezado: string, partidos: PartidoConvocatoria[], plantel: JugadorPlantel[]) {
+  return [
+    `📋 *${encabezado}*`,
+    ...partidos.map(p => textoConvocatoria(p.titulo, p.cuando, plantel, p.respuestas)),
+  ].join('\n\n────────────\n\n');
+}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Clock, MapPin, Trophy, Users, Coffee, PartyPopper, Pencil, Trash2, ClipboardList } from 'lucide-react';
+import { CalendarDays, Check, Clock, Copy, MapPin, Trophy, Users, Coffee, PartyPopper, Pencil, Trash2, ClipboardList } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { aviso, confirmar } from '../lib/avisos';
+import { copiarTexto } from '../lib/copiarTexto';
 import ConvocatoriaInterGen from './ConvocatoriaInterGen';
-import { contarConvocatoria, type Convocado, type EstadoConvocatoria, type JugadorPlantel } from '../lib/convocatoria';
+import { contarConvocatoria, textoConvocatorias, type Convocado, type EstadoConvocatoria, type JugadorPlantel } from '../lib/convocatoria';
 import {
   NOSOTROS, PROGRAMAS, calcularTorneo, ganadorDe,
   type Cruce, type FilaTabla, type Partido, type Resultado,
@@ -34,6 +35,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
   const [convocados, setConvocados] = useState<Convocado[]>([]);
   const [convocatoriaAbierta, setConvocatoriaAbierta] = useState<string | null>(null);
   const cerrarConvocatoria = useCallback(() => setConvocatoriaAbierta(null), []);
+  const [copiadas, setCopiadas] = useState(false);
   const edicionId = convocatoria?.edicionId;
 
   useEffect(() => {
@@ -133,6 +135,25 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
 
   const abierta = nuestros.find(n => n.partido.codigo === convocatoriaAbierta);
 
+  const tituloDe = (n: (typeof nuestros)[number]) => `${n.equipos.local} vs ${n.equipos.visita}`;
+  const cuandoDe = (n: (typeof nuestros)[number]) => `${n.dia} · ${n.hora.split('–')[0]} · Cancha ${n.cancha}`;
+
+  /** Copia las convocatorias de todos nuestros partidos juntas, en orden de juego. */
+  const copiarConvocatorias = async () => {
+    if (!convocatoria) return;
+    const texto = textoConvocatorias(
+      `Convocatorias ${NOSOTROS} · Inter Generaciones ${year}`,
+      nuestros.map(n => ({ titulo: tituloDe(n), cuando: cuandoDe(n), respuestas: respuestasPorPartido.get(n.partido.codigo) ?? SIN_RESPUESTAS })),
+      convocatoria.plantel,
+    );
+    if (await copiarTexto(texto)) {
+      setCopiadas(true);
+      setTimeout(() => setCopiadas(false), 2500);
+    } else {
+      aviso.error('No se pudieron copiar las convocatorias');
+    }
+  };
+
   const nuestroGrupo = programa.grupos.find(gr => gr.equipos.some(e => e.nombre === NOSOTROS));
 
   // Partidos de copa por código, con su día, hora y cancha, para armar los cuadros.
@@ -219,6 +240,16 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
             </div>
           ))}
         </div>
+        {convocatoria && convocatoria.plantel.length > 0 && nuestros.length > 1 && (
+          <button onClick={copiarConvocatorias}
+            className="mt-3 w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95"
+            style={copiadas
+              ? { background: 'rgba(68,243,169,0.15)', color: VERDE }
+              : { background: 'linear-gradient(135deg,#44f3a9,#00d68f)', color: '#003822' }}>
+            {copiadas ? <Check size={17} /> : <Copy size={17} />}
+            {copiadas ? 'Convocatorias copiadas' : `Copiar las ${nuestros.length} convocatorias para WhatsApp`}
+          </button>
+        )}
         {!torneo.gruposCompletos && (
           <p className="text-xs text-white/50 mt-3">El sábado en la tarde se juegan las copas: el rival depende de cómo terminemos el grupo.</p>
         )}
@@ -360,8 +391,8 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
 
       {convocatoria && abierta && (
         <ConvocatoriaInterGen
-          titulo={`${abierta.equipos.local} vs ${abierta.equipos.visita}`}
-          cuando={`${abierta.dia} · ${abierta.hora.split('–')[0]} · Cancha ${abierta.cancha}`}
+          titulo={tituloDe(abierta)}
+          cuando={cuandoDe(abierta)}
           plantel={convocatoria.plantel}
           respuestas={respuestasPorPartido.get(abierta.partido.codigo) ?? SIN_RESPUESTAS}
           miJugadorId={convocatoria.miJugadorId} puedeEditar={puedeEditar}
