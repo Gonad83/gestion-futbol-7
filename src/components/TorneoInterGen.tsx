@@ -8,7 +8,7 @@ import FormacionInterGen from './FormacionInterGen';
 import { contarConvocatoria, textoConvocatorias, type Convocado, type EstadoConvocatoria } from '../lib/convocatoria';
 import { PREFIJO_INVITADO, type FormacionGuardada, type Inscrito } from '../lib/formacionInterGen';
 import {
-  ESCUDOS, NOSOTROS, PROGRAMAS, calcularTorneo, ganadorDe,
+  ESCUDOS, NOSOTROS, PROGRAMAS, calcularTorneo, cuantoFalta, ganadorDe, inicioDe,
   type Cruce, type FilaTabla, type Partido, type Resultado,
 } from '../lib/programaInterGen';
 
@@ -42,6 +42,12 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
   const [formacionAbierta, setFormacionAbierta] = useState<string | null>(null);
   const cerrarFormacion = useCallback(() => setFormacionAbierta(null), []);
   const edicionId = convocatoria?.edicionId;
+  // La cuenta regresiva del próximo partido se refresca sola cada minuto.
+  const [ahora, setAhora] = useState(() => new Date());
+  useEffect(() => {
+    const reloj = setInterval(() => setAhora(new Date()), 60_000);
+    return () => clearInterval(reloj);
+  }, []);
 
   useEffect(() => {
     if (!edicionId) return;
@@ -154,7 +160,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           const r = resultados.get(p!.codigo);
           const ganador = r ? ganadorDe(e, r) : undefined;
           return {
-            dia: dia.titulo, hora: b.hora, cancha, partido: p!, equipos: e, resultado: r, ganador,
+            dia: dia.titulo, inicio: inicioDe(dia.fecha, b.hora), hora: b.hora, cancha, partido: p!, equipos: e, resultado: r, ganador,
             estado: !r ? null : ganador === NOSOTROS ? 'Ganamos' : ganador ? 'Perdimos' : 'Empate',
           };
         });
@@ -182,6 +188,43 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
       aviso.error('No se pudieron copiar las convocatorias');
     }
   };
+
+  /** Convocatoria y formación de uno de nuestros partidos. */
+  const acciones = (n: (typeof nuestros)[number]) => (
+    <>
+      {convocatoria && (() => {
+        const respuestas = respuestasPorPartido.get(n.partido.codigo);
+        const { van, noVan, noLlegaron } = contarConvocatoria(convocatoria.plantel, respuestas ?? new Map());
+        const inscrito = convocatoria.plantel.some(j => j.id === convocatoria.miJugadorId);
+        const faltaYo = inscrito && !n.resultado && !respuestas?.has(convocatoria.miJugadorId!);
+        return (
+          <button onClick={() => setConvocatoriaAbierta(n.partido.codigo)}
+            className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95"
+            style={faltaYo
+              ? { background: 'linear-gradient(135deg,#44f3a9,#00d68f)', color: '#003822' }
+              : { background: 'rgba(68,243,169,0.12)', color: VERDE }}>
+            <ClipboardList size={16} />
+            {faltaYo ? '¿Vas? Responde la convocatoria' : `Convocatoria · ${van === 1 ? '1 va' : `${van} van`}${noVan ? ` · ${noVan === 1 ? '1 no puede' : `${noVan} no pueden`}` : ''}${noLlegaron ? ` · ${noLlegaron === 1 ? '1 no llegó' : `${noLlegaron} no llegaron`}` : ''}`}
+          </button>
+        );
+      })()}
+      {convocatoria && (() => {
+        const f = formaciones.get(n.partido.codigo);
+        if (!f && !puedeEditar) return null;
+        return (
+          <button onClick={() => setFormacionAbierta(n.partido.codigo)}
+            className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95"
+            style={{ background: 'rgba(255,208,139,0.12)', color: ORO }}>
+            <Shirt size={16} />
+            {f ? `Formación · ${f.formation}` : 'Armar formación'}
+          </button>
+        );
+      })()}
+    </>
+  );
+
+  // El próximo es el primero nuestro sin resultado.
+  const proximo = nuestros.find(n => !n.resultado);
 
   const nuestroGrupo = programa.grupos.find(gr => gr.equipos.some(e => e.nombre === NOSOTROS));
 
@@ -213,6 +256,31 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
 
   return (
     <div className="space-y-6">
+      {/* Próximo partido */}
+      {proximo && (
+        <section className="rounded-3xl p-5 md:p-7 relative overflow-hidden"
+          style={{ background: 'radial-gradient(120% 120% at 50% 0%, rgba(68,243,169,0.22) 0%, #0a0e14 65%)' }}>
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-soccer-green">Próximo partido</p>
+            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
+              style={{ background: VERDE, color: '#003822' }}>
+              <Clock size={13} /> {cuantoFalta(proximo.inicio, ahora)}
+            </span>
+          </div>
+          <div className="max-w-md mx-auto">
+            <Duelo equipos={proximo.equipos} color={VERDE} grande />
+            <p className="font-headline font-bold text-white text-center text-lg mt-5">
+              {proximo.dia.split(' de ')[0]} · {proximo.hora.split('–')[0]} hrs
+            </p>
+            <p className="text-xs text-white/60 mt-1 flex items-center justify-center gap-1">
+              <MapPin size={12} /> Cancha {proximo.cancha}
+              {proximo.partido.copa ? ` · Copa ${proximo.partido.copa === 'oro' ? 'Oro' : 'Plata'}` : nuestroGrupo ? ` · ${nuestroGrupo.nombre}` : ''}
+            </p>
+            {acciones(proximo)}
+          </div>
+        </section>
+      )}
+
       {/* Nuestros partidos */}
       <section className="rounded-3xl p-5 md:p-6"
         style={{ background: 'linear-gradient(135deg, rgba(68,243,169,0.14) 0%, rgba(28,32,38,0.9) 70%)' }}>
@@ -250,34 +318,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
               <p className="text-[11px] text-white/50 mt-4 flex items-center justify-center gap-1">
                 <MapPin size={11} /> Cancha {n.cancha} · {n.partido.codigo.startsWith('F') ? n.partido.texto : n.partido.codigo}
               </p>
-              {convocatoria && (() => {
-                const respuestas = respuestasPorPartido.get(n.partido.codigo);
-                const { van, noVan, noLlegaron } = contarConvocatoria(convocatoria.plantel, respuestas ?? new Map());
-                const inscrito = convocatoria.plantel.some(j => j.id === convocatoria.miJugadorId);
-                const faltaYo = inscrito && !n.resultado && !respuestas?.has(convocatoria.miJugadorId!);
-                return (
-                  <button onClick={() => setConvocatoriaAbierta(n.partido.codigo)}
-                    className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95"
-                    style={faltaYo
-                      ? { background: 'linear-gradient(135deg,#44f3a9,#00d68f)', color: '#003822' }
-                      : { background: 'rgba(68,243,169,0.12)', color: VERDE }}>
-                    <ClipboardList size={16} />
-                    {faltaYo ? '¿Vas? Responde la convocatoria' : `Convocatoria · ${van === 1 ? '1 va' : `${van} van`}${noVan ? ` · ${noVan === 1 ? '1 no puede' : `${noVan} no pueden`}` : ''}${noLlegaron ? ` · ${noLlegaron === 1 ? '1 no llegó' : `${noLlegaron} no llegaron`}` : ''}`}
-                  </button>
-                );
-              })()}
-              {convocatoria && (() => {
-                const f = formaciones.get(n.partido.codigo);
-                if (!f && !puedeEditar) return null;
-                return (
-                  <button onClick={() => setFormacionAbierta(n.partido.codigo)}
-                    className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95"
-                    style={{ background: 'rgba(255,208,139,0.12)', color: ORO }}>
-                    <Shirt size={16} />
-                    {f ? `Formación · ${f.formation}` : 'Armar formación'}
-                  </button>
-                );
-              })()}
+              {acciones(n)}
             </div>
           ))}
         </div>

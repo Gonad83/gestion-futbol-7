@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROGRAMAS, asignarCuartos, calcularTorneo, partidosDe, type FilaTabla, type Resultado } from './programaInterGen';
+import { PROGRAMAS, asignarCuartos, calcularTorneo, cuantoFalta, inicioDe, partidosDe, type FilaTabla, type Resultado } from './programaInterGen';
 
 const fila = (equipo: string, grupo: string): FilaTabla => ({
   equipo, grupo, generacion: 2000, puesto: 1, pj: 3, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: 0, amarillas: 0,
@@ -63,5 +63,26 @@ describe('calcularTorneo', () => {
     m.set('Q2', res('Q2', 1, 1, 'visita'));
     const t2 = calcularTorneo(programa, m);
     expect(t2.cruces.S1).toEqual({ local: t2.cruces.Q1.local, visita: t2.cruces.Q2.visita });
+  });
+});
+
+describe('cuantoFalta', () => {
+  const inicio = inicioDe('2026-12-04', '19:45–20:30');
+
+  it('toma el inicio del bloque', () => {
+    expect([inicio.getFullYear(), inicio.getMonth(), inicio.getDate(), inicio.getHours(), inicio.getMinutes()])
+      .toEqual([2026, 11, 4, 19, 45]);
+  });
+
+  it('cuenta días de calendario, no bloques de 24 horas', () => {
+    expect(cuantoFalta(inicio, new Date(2026, 10, 30, 23, 50))).toBe('Faltan 4 días');
+    expect(cuantoFalta(inicio, new Date(2026, 11, 3, 23, 50))).toBe('Mañana');
+  });
+
+  it('el mismo día dice las horas y, al final, los minutos', () => {
+    expect(cuantoFalta(inicio, new Date(2026, 11, 4, 16, 25))).toBe('Hoy · faltan 3 h 20 min');
+    expect(cuantoFalta(inicio, new Date(2026, 11, 4, 17, 45))).toBe('Hoy · faltan 2 h');
+    expect(cuantoFalta(inicio, new Date(2026, 11, 4, 19, 10))).toBe('Faltan 35 minutos');
+    expect(cuantoFalta(inicio, new Date(2026, 11, 4, 19, 50))).toBe('Es ahora');
   });
 });

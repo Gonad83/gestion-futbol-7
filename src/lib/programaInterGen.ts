@@ -34,7 +34,8 @@ type Bloque =
   | { hora: string; cancha1?: Partido; cancha2?: Partido }
   | { hora: string; pausa: string; nota?: string; fiesta?: boolean };
 
-type Dia = { titulo: string; resumen: string; bloques: Bloque[] };
+/** `fecha` en formato AAAA-MM-DD: con la hora del bloque da el inicio de cada partido. */
+type Dia = { titulo: string; fecha: string; resumen: string; bloques: Bloque[] };
 
 export type Programa = {
   fechas: string;
@@ -90,6 +91,7 @@ export const PROGRAMAS: Record<number, Programa> = {
     dias: [
       {
         titulo: 'Viernes 4 de diciembre',
+        fecha: '2026-12-04',
         resumen: '10 partidos · Grupos',
         bloques: [
           { hora: '19:00–19:45', cancha1: g('P1', "La D'Quince", 'Generación 2026'), cancha2: g('P2', 'Deportes Croto', 'Centenario FC') },
@@ -101,6 +103,7 @@ export const PROGRAMAS: Record<number, Programa> = {
       },
       {
         titulo: 'Sábado 5 de diciembre',
+        fecha: '2026-12-05',
         resumen: '18 partidos · Grupos y copas',
         bloques: [
           { hora: '09:00–09:45', cancha1: g('P11', 'Equipo Malo', 'Confras 2024'), cancha2: g('P12', 'AC Sed', 'Salón Mario Illanes FC') },
@@ -173,6 +176,30 @@ export const PROGRAMAS: Record<number, Programa> = {
 };
 
 export const tienePrograma = (year: number) => year in PROGRAMAS;
+
+// ── Cuándo se juega ─────────────────────────────────────────────────────────
+
+/** Inicio de un bloque ('19:45–20:30') en la hora del teléfono, que es la de la cancha. */
+export function inicioDe(fecha: string, hora: string): Date {
+  const [y, m, d] = fecha.split('-').map(Number);
+  const [hh, mm] = hora.split('–')[0].split(':').map(Number);
+  return new Date(y, m - 1, d, hh, mm);
+}
+
+/** Cuánto falta para un partido, en palabras: "Faltan 4 días", "Mañana", "Hoy · faltan 3 h 20 min". */
+export function cuantoFalta(inicio: Date, ahora: Date): string {
+  const minutos = Math.ceil((inicio.getTime() - ahora.getTime()) / 60000);
+  if (minutos <= 0) return 'Es ahora';
+  if (minutos < 60) return minutos === 1 ? 'Falta 1 minuto' : `Faltan ${minutos} minutos`;
+  const dia = (f: Date) => new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime();
+  const dias = Math.round((dia(inicio) - dia(ahora)) / 86400000);
+  if (dias === 0) {
+    const h = Math.floor(minutos / 60);
+    const m = minutos % 60;
+    return `Hoy · faltan ${h} h${m ? ` ${m} min` : ''}`;
+  }
+  return dias === 1 ? 'Mañana' : `Faltan ${dias} días`;
+}
 
 // ── Resultados, tablas y cruces ─────────────────────────────────────────────
 
