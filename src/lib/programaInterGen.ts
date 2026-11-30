@@ -6,6 +6,16 @@
 
 export const NOSOTROS = 'Real Ebolo';
 
+/** Escudos de los equipos que mandaron el suyo; el resto se muestra con sus iniciales. */
+export const ESCUDOS: Record<string, string> = {
+  'Arsenalgas': '/escudos/arsenalgas.webp',
+  'Deportes Croto': '/escudos/deportes-croto.webp',
+  'AC Sed': '/escudos/ac-sed.webp',
+  'Salón Mario Illanes FC': '/escudos/salon-mario-illanes.webp',
+  'Confras 2024': '/escudos/confras-2024.webp',
+  'Emmanuelson': '/escudos/emmanuelson.webp',
+};
+
 type Equipo = { nombre: string; generacion: number };
 type Grupo = { nombre: string; equipos: Equipo[] };
 

@@ -6,7 +6,7 @@ import { copiarTexto } from '../lib/copiarTexto';
 import ConvocatoriaInterGen from './ConvocatoriaInterGen';
 import { contarConvocatoria, textoConvocatorias, type Convocado, type EstadoConvocatoria, type JugadorPlantel } from '../lib/convocatoria';
 import {
-  NOSOTROS, PROGRAMAS, calcularTorneo, ganadorDe,
+  ESCUDOS, NOSOTROS, PROGRAMAS, calcularTorneo, ganadorDe,
   type Cruce, type FilaTabla, type Partido, type Resultado,
 } from '../lib/programaInterGen';
 
@@ -417,6 +417,7 @@ function FilaGrupo({ f, i, copa }: { f: FilaTabla; i: number; copa: 'oro' | 'pla
               : { background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.7)' }}>
             {i + 1}
           </span>
+          <Escudo equipo={f.equipo} size={28} />
           <div className="min-w-0">
             <p className={`truncate ${yo ? 'font-bold text-soccer-green' : 'text-white'}`}>{f.equipo}</p>
             <p className="text-[10px] text-white/50">
@@ -444,6 +445,7 @@ function Ranking({ titulo, color, filas, prefijo, className = '', dosColumnas }:
         {filas.map((f, i) => (
           <li key={f.equipo} className="flex items-center gap-2 py-1">
             <span className="w-14 shrink-0 text-xs font-bold text-white/50">{prefijo}{i + 1}{prefijo ? '' : '.º'}</span>
+            <Escudo equipo={f.equipo} size={22} />
             <span className={`flex-1 truncate ${f.equipo === NOSOTROS ? 'font-bold text-soccer-green' : 'text-white'}`}>{f.equipo}</span>
             <span className="text-[11px] text-white/50 whitespace-nowrap">{f.puesto}.º {f.grupo} · {f.pts} pts</span>
           </li>
@@ -492,6 +494,13 @@ function Escudo({ equipo, size }: { equipo?: string; size: number }) {
   const palabras = (equipo ?? '').replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean);
   const iniciales = !equipo ? '?' : (palabras.length > 1 ? palabras[0][0] + palabras[1][0] : palabras[0].slice(0, 2)).toUpperCase();
   const yo = equipo === NOSOTROS;
+  const logo = equipo ? ESCUDOS[equipo] : undefined;
+  if (logo) {
+    return (
+      <img src={logo} alt="" aria-hidden loading="lazy" width={size} height={size}
+        className="rounded-full object-cover shrink-0" style={{ width: size, height: size, background: '#0a0e14' }} />
+    );
+  }
   return (
     <span aria-hidden className="rounded-full flex items-center justify-center font-headline font-black shrink-0"
       style={{
