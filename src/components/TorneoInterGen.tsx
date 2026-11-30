@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Clock, Copy, MapPin, Trophy, Users, Coffee, PartyPopper, Pencil, Trash2, ClipboardList, Shirt } from 'lucide-react';
+import { CalendarDays, Check, Clock, Copy, MapPin, Trophy, Users, Coffee, PartyPopper, Pencil, Trash2, ClipboardList, Shirt, Goal } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { aviso, confirmar } from '../lib/avisos';
 import { copiarTexto } from '../lib/copiarTexto';
 import ConvocatoriaInterGen from './ConvocatoriaInterGen';
 import FormacionInterGen from './FormacionInterGen';
+import GolesInterGen from './GolesInterGen';
+import { resumenGoles, tablaGoleadores, totalDe, type GolesPartido } from '../lib/goleadoresInterGen';
 import { contarConvocatoria, textoConvocatorias, type Convocado, type EstadoConvocatoria } from '../lib/convocatoria';
 import { PREFIJO_INVITADO, type FormacionGuardada, type Inscrito } from '../lib/formacionInterGen';
 import {
@@ -41,6 +43,9 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
   const [formaciones, setFormaciones] = useState<Map<string, FormacionGuardada>>(new Map());
   const [formacionAbierta, setFormacionAbierta] = useState<string | null>(null);
   const cerrarFormacion = useCallback(() => setFormacionAbierta(null), []);
+  const [goles, setGoles] = useState<Map<string, GolesPartido>>(new Map());
+  const [golesAbiertos, setGolesAbiertos] = useState<string | null>(null);
+  const cerrarGoles = useCallback(() => setGolesAbiertos(null), []);
   const edicionId = convocatoria?.edicionId;
   // La cuenta regresiva del próximo partido se refresca sola cada minuto.
   const [ahora, setAhora] = useState(() => new Date());
@@ -53,10 +58,11 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
     if (!edicionId) return;
     let vigente = true;
     (async () => {
-      const [{ data, error }, { data: forms, error: errorForms }] = await Promise.all([
+      const [{ data, error }, { data: forms, error: errorForms }, { data: filasGoles, error: errorGoles }] = await Promise.all([
         supabase.from('intergen_callups')
           .select('edition_id, match_code, player_id, participant_id, status').eq('edition_id', edicionId),
         supabase.from('intergen_lineups').select('match_code, formation, starters').eq('edition_id', edicionId),
+        supabase.from('intergen_goals').select('match_code, participant_id, goals').eq('edition_id', edicionId),
       ]);
       if (!vigente) return;
       if (error) aviso.error('No se pudo cargar la convocatoria');
@@ -68,6 +74,15 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
       if (errorForms) aviso.error('No se pudieron cargar las formaciones');
       else setFormaciones(new Map(((forms as (FormacionGuardada & { match_code: string })[]) || [])
         .map(f => [f.match_code, { formation: f.formation, starters: Array.isArray(f.starters) ? f.starters : [] }])));
+      if (errorGoles) aviso.error('No se pudieron cargar los goles');
+      else {
+        const mapa = new Map<string, GolesPartido>();
+        for (const f of (filasGoles as { match_code: string; participant_id: string; goals: number }[]) || []) {
+          if (!mapa.has(f.match_code)) mapa.set(f.match_code, new Map());
+          mapa.get(f.match_code)!.set(f.participant_id, f.goals);
+        }
+        setGoles(mapa);
+      }
     })();
     return () => { vigente = false; };
   }, [edicionId]);
@@ -98,6 +113,22 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
       : await supabase.from('intergen_callups').delete()
           .eq('edition_id', edicionId).eq('match_code', codigo).eq(columna, id);
     if (error) { aviso.error('No se pudo guardar la convocatoria'); setConvocados(antes); }
+  };
+
+  /** Goles de un jugador en un partido; con 0 se borra la fila. */
+  const anotarGoles = async (codigo: string, participanteId: string, n: number) => {
+    if (!edicionId || n < 0) return;
+    const antes = goles;
+    const delPartido = new Map(antes.get(codigo));
+    if (n > 0) delPartido.set(participanteId, n); else delPartido.delete(participanteId);
+    setGoles(new Map(antes).set(codigo, delPartido));
+    const { error } = n > 0
+      ? await supabase.from('intergen_goals').upsert(
+          { edition_id: edicionId, match_code: codigo, participant_id: participanteId, goals: n, updated_at: new Date().toISOString() },
+          { onConflict: 'edition_id,match_code,participant_id' })
+      : await supabase.from('intergen_goals').delete()
+          .eq('edition_id', edicionId).eq('match_code', codigo).eq('participant_id', participanteId);
+    if (error) { aviso.error('No se pudieron guardar los goles'); setGoles(antes); }
   };
 
   const guardarFormacion = async (codigo: string, f: FormacionGuardada) => {
@@ -160,6 +191,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           const r = resultados.get(p!.codigo);
           const ganador = r ? ganadorDe(e, r) : undefined;
           return {
+            golesNuestros: !r ? 0 : e.local === NOSOTROS ? r.home_goals : r.away_goals,
             dia: dia.titulo, inicio: inicioDe(dia.fecha, b.hora), hora: b.hora, cancha, partido: p!, equipos: e, resultado: r, ganador,
             estado: !r ? null : ganador === NOSOTROS ? 'Ganamos' : ganador ? 'Perdimos' : 'Empate',
           };
@@ -220,8 +252,34 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           </button>
         );
       })()}
+      {convocatoria && n.resultado && n.golesNuestros > 0 && (() => {
+        const delPartido = goles.get(n.partido.codigo);
+        const quienes = resumenGoles(convocatoria.plantel, delPartido);
+        const faltan = n.golesNuestros - totalDe(delPartido);
+        if (!quienes && !puedeEditar) return null;
+        return (
+          <>
+            {quienes && (
+              <p className="mt-3 text-xs text-white/80 flex items-start justify-center gap-1.5 text-center">
+                <Goal size={13} className="shrink-0 mt-0.5" style={{ color: ORO }} /> {quienes}
+              </p>
+            )}
+            {puedeEditar && (
+              <button onClick={() => setGolesAbiertos(n.partido.codigo)}
+                className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95"
+                style={{ background: 'rgba(255,208,139,0.12)', color: ORO }}>
+                <Goal size={16} />
+                {faltan > 0 ? `¿Quién hizo ${n.golesNuestros === 1 ? 'el gol' : 'los goles'}? ${faltan === 1 ? 'Falta 1' : `Faltan ${faltan}`}` : 'Corregir goleadores'}
+              </button>
+            )}
+          </>
+        );
+      })()}
     </>
   );
+
+  const goleadores = convocatoria ? tablaGoleadores(convocatoria.plantel, goles) : [];
+  const conGoles = nuestros.find(n => n.partido.codigo === golesAbiertos);
 
   // El próximo es el primero nuestro sin resultado.
   const proximo = nuestros.find(n => !n.resultado);
@@ -336,6 +394,35 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           <p className="text-xs text-white/50 mt-3">El sábado en la tarde se juegan las copas: el rival depende de cómo terminemos el grupo.</p>
         )}
       </section>
+
+      {/* Goleadores del equipo */}
+      {goleadores.length > 0 && (
+        <section>
+          <h2 className="font-headline font-bold text-xl text-white mb-3 flex items-center gap-2">
+            <Goal size={18} style={{ color: ORO }} /> Nuestros goleadores
+          </h2>
+          <ol className="rounded-3xl overflow-hidden" style={{ background: '#181c22' }}>
+            {goleadores.map((g, i) => (
+              <li key={g.jugador.participanteId} className="flex items-center gap-3 px-4 py-2.5"
+                style={i === 0 ? { background: 'rgba(255,208,139,0.10)' } : i % 2 ? { background: '#1c2026' } : undefined}>
+                <span className="w-6 text-center font-headline font-black text-sm tabular-nums" style={{ color: i === 0 ? ORO : 'rgba(255,255,255,0.5)' }}>{i + 1}</span>
+                <div className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center shrink-0 text-[11px] font-bold"
+                  style={{ background: 'rgba(68,243,169,0.12)', color: VERDE }}>
+                  {g.jugador.photo_url
+                    ? <img src={g.jugador.photo_url} alt="" className="w-full h-full object-cover" />
+                    : g.jugador.name.split(' ').filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join('')}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className={`truncate text-sm ${i === 0 ? 'font-bold text-white' : 'text-white'}`}>{g.jugador.name}</p>
+                  <p className="text-[11px] text-white/50">en {g.partidos === 1 ? '1 partido' : `${g.partidos} partidos`}</p>
+                </div>
+                <span className="font-headline font-black text-xl tabular-nums" style={{ color: i === 0 ? ORO : '#fff' }}>{g.goles}</span>
+                <span className="text-[11px] text-white/50 w-9">{g.goles === 1 ? 'gol' : 'goles'}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {/* Tablas de los grupos */}
       <section>
@@ -481,6 +568,16 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           onMarcar={(jugadorId, estado) => marcarConvocatoria(abierta.partido.codigo, jugadorId, estado)}
           onCerrar={cerrarConvocatoria} />
       )}
+      {convocatoria && conGoles && puedeEditar && (
+        <GolesInterGen
+          titulo={tituloDe(conGoles)}
+          cuando={cuandoDe(conGoles)}
+          plantel={convocatoria.plantel}
+          golesNuestros={conGoles.golesNuestros}
+          goles={goles.get(conGoles.partido.codigo) ?? SIN_GOLES}
+          onCambiar={(id, n) => anotarGoles(conGoles.partido.codigo, id, n)}
+          onCerrar={cerrarGoles} />
+      )}
       {convocatoria && conFormacion && (
         <FormacionInterGen
           key={conFormacion.partido.codigo}
@@ -498,6 +595,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
 }
 
 const SIN_RESPUESTAS = new Map<string, EstadoConvocatoria>();
+const SIN_GOLES: GolesPartido = new Map();
 
 /** Fila de intergen_callups: de un jugador de la plantilla o de un invitado. */
 type FilaConvocado = Omit<Convocado, 'player_id'> & { player_id: string | null; participant_id: string | null };
