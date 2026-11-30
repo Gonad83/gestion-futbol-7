@@ -146,8 +146,27 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
       { edition_id: edicionId, match_code: codigo, formation: f.formation, starters: f.starters, updated_at: new Date().toISOString() },
       { onConflict: 'edition_id,match_code' });
     if (error) { aviso.error('No se pudo guardar la formación: ' + error.message); return false; }
+    // La primera vez que se guarda queda publicada: se avisa a los inscritos.
+    const partido = formaciones.has(codigo) ? undefined : nuestros.find(n => n.partido.codigo === codigo);
     setFormaciones(prev => new Map(prev).set(codigo, f));
+    if (partido) {
+      const { data: avisados } = await supabase.rpc('intergen_avisar', {
+        p_edition: edicionId, p_match_code: codigo, p_tipo: 'formacion', p_titulo: tituloDe(partido), p_cuando: cuandoCortoDe(partido),
+      });
+      if (typeof avisados === 'number' && avisados > 0) aviso.ok(`Formación publicada: se avisó al celular de ${avisados === 1 ? '1 inscrito' : `los ${avisados} inscritos`}`);
+    }
     return true;
+  };
+
+  /** Aviso al celular de los inscritos que no han respondido la convocatoria de un partido. */
+  const recordarConvocatoria = async (n: Nuestro) => {
+    const { data, error } = await supabase.rpc('intergen_avisar', {
+      p_edition: edicionId, p_match_code: n.partido.codigo, p_tipo: 'convocatoria', p_titulo: tituloDe(n), p_cuando: cuandoCortoDe(n),
+    });
+    if (error) aviso.error('No se pudo avisar: ' + error.message);
+    else if (data === -1) aviso.info('Ya se les avisó hace menos de una hora');
+    else if (!data) aviso.info('Los que faltan no tienen cuenta en la app: avísales por WhatsApp');
+    else aviso.ok(`Aviso enviado a ${data === 1 ? '1 jugador' : `${data} jugadores`}. Llega a quienes tienen los avisos activados.`);
   };
 
   useEffect(() => {
@@ -212,8 +231,11 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
   const abierta = nuestros.find(n => n.partido.codigo === convocatoriaAbierta);
   const conFormacion = nuestros.find(n => n.partido.codigo === formacionAbierta);
 
-  const tituloDe = (n: (typeof nuestros)[number]) => `${n.equipos.local} vs ${n.equipos.visita}`;
-  const cuandoDe = (n: (typeof nuestros)[number]) => `${n.dia} · ${n.hora.split('–')[0]} · Cancha ${n.cancha}`;
+  type Nuestro = (typeof nuestros)[number];
+  const tituloDe = (n: Nuestro) => `${n.equipos.local} vs ${n.equipos.visita}`;
+  const cuandoDe = (n: Nuestro) => `${n.dia} · ${n.hora.split('–')[0]} · Cancha ${n.cancha}`;
+  /** Para el aviso al celular: 'Viernes 19:45'. */
+  const cuandoCortoDe = (n: Nuestro) => `${n.dia.split(' ')[0]} ${n.hora.split('–')[0]}`;
 
   /** Copia las convocatorias de todos nuestros partidos juntas, en orden de juego. */
   const copiarConvocatorias = async () => {
@@ -598,6 +620,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           respuestas={respuestasPorPartido.get(abierta.partido.codigo) ?? SIN_RESPUESTAS}
           miJugadorId={convocatoria.miJugadorId} puedeEditar={puedeEditar}
           onMarcar={(jugadorId, estado) => marcarConvocatoria(abierta.partido.codigo, jugadorId, estado)}
+          onRecordar={puedeEditar && !abierta.resultado ? () => recordarConvocatoria(abierta) : undefined}
           onCerrar={cerrarConvocatoria} />
       )}
       {convocatoria && conGoles && puedeEditar && (

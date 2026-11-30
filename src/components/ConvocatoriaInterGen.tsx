@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, ThumbsDown, ThumbsUp, UserX, X } from 'lucide-react';
+import { BellRing, Check, Copy, ThumbsDown, ThumbsUp, UserX, X } from 'lucide-react';
 import { Capa } from './Capa';
 import { aviso } from '../lib/avisos';
 import { copiarTexto } from '../lib/copiarTexto';
@@ -24,11 +24,20 @@ type Props = {
   miJugadorId: string | null;
   puedeEditar: boolean;
   onMarcar: (jugadorId: string, estado: EstadoConvocatoria | null) => void;
+  /** Manda un aviso al celular de los que no han respondido (capitanes, antes del partido). */
+  onRecordar?: () => Promise<void>;
   onCerrar: () => void;
 };
 
-export default function ConvocatoriaInterGen({ titulo, cuando, plantel, respuestas, miJugadorId, puedeEditar, onMarcar, onCerrar }: Props) {
+export default function ConvocatoriaInterGen({ titulo, cuando, plantel, respuestas, miJugadorId, puedeEditar, onMarcar, onRecordar, onCerrar }: Props) {
   const [copiado, setCopiado] = useState(false);
+  const [recordando, setRecordando] = useState(false);
+  const recordar = async () => {
+    if (!onRecordar) return;
+    setRecordando(true);
+    await onRecordar();
+    setRecordando(false);
+  };
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
@@ -181,7 +190,15 @@ export default function ConvocatoriaInterGen({ titulo, cuando, plantel, respuest
           </div>
 
           {plantel.length > 0 && (
-            <div className="p-3" style={{ background: '#0a0e14' }}>
+            <div className="p-3 space-y-2" style={{ background: '#0a0e14' }}>
+              {onRecordar && sinResponder > 0 && (
+                <button onClick={recordar} disabled={recordando}
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95 disabled:opacity-50"
+                  style={{ background: 'rgba(255,208,139,0.12)', color: DORADO }}>
+                  <BellRing size={17} />
+                  {recordando ? 'Avisando…' : `Avisar al celular ${sinResponder === 1 ? 'al que falta' : `a los ${sinResponder} que faltan`}`}
+                </button>
+              )}
               <button onClick={copiar}
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95"
                 style={copiado

@@ -10,6 +10,7 @@ import { llavesVapid, webpush } from '../_shared/push.ts';
 //   { tipo: 'recordatorio',  match_id, player_ids }     → quienes no respondieron
 //   { tipo: 'refuerzo', match_id, solicitud_id }        → el refuerzo de otro equipo al que le piden jugar
 //   { tipo: 'refuerzo_respuesta', match_id, solicitud_id } → capitán y subcapitanes del partido
+//   { tipo: 'intergen', edition_id, player_ids, title, body, tag } → inscritos del Inter Generaciones (formación, convocatoria)
 //   { tipo: 'prueba', endpoint, p256dh, auth }          → una suscripción suelta (diagnóstico)
 
 const ZONA = 'America/Santiago';
@@ -50,54 +51,68 @@ Deno.serve(async (req) => {
       }
     }
 
-    const { data: partido } = await db.from('matches')
-      .select('id, date, location, team_id, event_type, description, status').eq('id', cuerpo.match_id).maybeSingle();
-    if (!partido || partido.status !== 'Programado' || new Date(partido.date) < new Date()) return json({ enviados: 0, motivo: 'sin partido vigente' });
-
-    const social = partido.event_type === 'Recreacional';
-    const cuando = fecha(partido.date);
-    const lugar = partido.location ? ` · ${partido.location}` : '';
     let aviso: Aviso;
     let jugadores: string[] = [];
-    // Equipo de quienes reciben: el del partido, salvo el refuerzo, que es de otro equipo.
-    let equipoDestino: number = partido.team_id;
+    // Equipo de quienes reciben: el del partido (o el de la edición), salvo el refuerzo, que es de otro equipo.
+    let equipoDestino: number;
 
-    if (cuerpo.tipo === 'partido_nuevo') {
-      aviso = social
-        ? { title: `🎉 ${String(partido.description || 'Nuevo evento').slice(0, 60)}`, body: `${cuando}${lugar}. ¿Te sumas?`, url: '/dashboard', tag: `partido-${partido.id}` }
-        : { title: '⚽ Nuevo partido', body: `${cuando}${lugar}. ¿Vas?`, url: '/dashboard', tag: `partido-${partido.id}` };
-      const { data } = await db.from('players').select('id').eq('team_id', partido.team_id).eq('status', 'Activo').neq('notify', false);
-      jugadores = (data ?? []).map((j: { id: string }) => j.id);
-    } else if (cuerpo.tipo === 'cupo_liberado') {
-      aviso = { title: '🎉 Se liberó un cupo: juegas', body: `${cuando}${lugar}. Si ya no puedes, avisa para que entre otro.`, url: '/dashboard', tag: `cupo-${partido.id}` };
+    if (cuerpo.tipo === 'intergen') {
+      // El texto y la lista los arma la base (intergen_avisar), que ya revisó quién lo pide.
+      const { data: edicion } = await db.from('intergen_editions').select('id, team_id').eq('id', cuerpo.edition_id).maybeSingle();
+      if (!edicion) return json({ enviados: 0, motivo: 'sin edición' });
+      aviso = {
+        title: String(cuerpo.title ?? 'Inter Generaciones').slice(0, 80), body: String(cuerpo.body ?? '').slice(0, 200),
+        url: '/inter-generaciones', tag: String(cuerpo.tag ?? `intergen-${edicion.id}`).slice(0, 80),
+      };
       jugadores = Array.isArray(cuerpo.player_ids) ? cuerpo.player_ids.map(String) : [];
-    } else if (cuerpo.tipo === 'recordatorio') {
-      aviso = social
-        ? { title: '🎉 ¿Te sumas?', body: `${cuando}${lugar}. Todavía no respondes.`, url: '/dashboard', tag: `recordatorio-${partido.id}` }
-        : { title: '⚽ ¿Vas al partido?', body: `${cuando}${lugar}. Todavía no respondes.`, url: '/dashboard', tag: `recordatorio-${partido.id}` };
-      jugadores = Array.isArray(cuerpo.player_ids) ? cuerpo.player_ids.map(String) : [];
-    } else if (cuerpo.tipo === 'refuerzo' || cuerpo.tipo === 'refuerzo_respuesta') {
-      const { data: sol } = await db.from('solicitudes_refuerzo')
-        .select('id, estado, player_id, players!inner(name, nickname, team_id)')
-        .eq('id', cuerpo.solicitud_id).eq('match_id', partido.id).maybeSingle();
-      if (!sol) return json({ enviados: 0, motivo: 'sin pedido' });
-      const refuerzo = sol.players as unknown as { name: string; nickname: string | null; team_id: number };
-      if (cuerpo.tipo === 'refuerzo') {
-        if (sol.estado !== 'Pendiente') return json({ enviados: 0, motivo: 'ya respondido' });
-        const { data: equipo } = await db.from('team_settings').select('team_name').eq('id', partido.team_id).maybeSingle();
-        aviso = { title: `🤝 ${String(equipo?.team_name || 'Un equipo').slice(0, 40)} te pide de refuerzo`, body: `${cuando}${lugar}. ¿Juegas?`, url: '/profile#refuerzos', tag: `refuerzo-${sol.id}` };
-        jugadores = [sol.player_id];
-        equipoDestino = refuerzo.team_id;
-      } else {
-        const nombre = refuerzo.nickname || refuerzo.name;
-        aviso = sol.estado === 'Aceptada'
-          ? { title: `✅ ${nombre} juega de refuerzo`, body: `${cuando}${lugar}. Ya está en la lista como invitado.`, url: '/dashboard', tag: `refuerzo-${sol.id}` }
-          : { title: `${nombre} no puede jugar`, body: `${cuando}${lugar}. Busca otro refuerzo.`, url: '/dashboard', tag: `refuerzo-${sol.id}` };
-        const { data } = await db.from('players').select('id').eq('team_id', partido.team_id).in('match_role', ['captain', 'subcaptain']);
-        jugadores = (data ?? []).map((j: { id: string }) => j.id);
-      }
+      equipoDestino = edicion.team_id;
     } else {
-      return json({ error: 'Tipo desconocido' }, 400);
+      const { data: partido } = await db.from('matches')
+        .select('id, date, location, team_id, event_type, description, status').eq('id', cuerpo.match_id).maybeSingle();
+      if (!partido || partido.status !== 'Programado' || new Date(partido.date) < new Date()) return json({ enviados: 0, motivo: 'sin partido vigente' });
+
+      const social = partido.event_type === 'Recreacional';
+      const cuando = fecha(partido.date);
+      const lugar = partido.location ? ` · ${partido.location}` : '';
+      equipoDestino = partido.team_id;
+
+      if (cuerpo.tipo === 'partido_nuevo') {
+        aviso = social
+          ? { title: `🎉 ${String(partido.description || 'Nuevo evento').slice(0, 60)}`, body: `${cuando}${lugar}. ¿Te sumas?`, url: '/dashboard', tag: `partido-${partido.id}` }
+          : { title: '⚽ Nuevo partido', body: `${cuando}${lugar}. ¿Vas?`, url: '/dashboard', tag: `partido-${partido.id}` };
+        const { data } = await db.from('players').select('id').eq('team_id', partido.team_id).eq('status', 'Activo').neq('notify', false);
+        jugadores = (data ?? []).map((j: { id: string }) => j.id);
+      } else if (cuerpo.tipo === 'cupo_liberado') {
+        aviso = { title: '🎉 Se liberó un cupo: juegas', body: `${cuando}${lugar}. Si ya no puedes, avisa para que entre otro.`, url: '/dashboard', tag: `cupo-${partido.id}` };
+        jugadores = Array.isArray(cuerpo.player_ids) ? cuerpo.player_ids.map(String) : [];
+      } else if (cuerpo.tipo === 'recordatorio') {
+        aviso = social
+          ? { title: '🎉 ¿Te sumas?', body: `${cuando}${lugar}. Todavía no respondes.`, url: '/dashboard', tag: `recordatorio-${partido.id}` }
+          : { title: '⚽ ¿Vas al partido?', body: `${cuando}${lugar}. Todavía no respondes.`, url: '/dashboard', tag: `recordatorio-${partido.id}` };
+        jugadores = Array.isArray(cuerpo.player_ids) ? cuerpo.player_ids.map(String) : [];
+      } else if (cuerpo.tipo === 'refuerzo' || cuerpo.tipo === 'refuerzo_respuesta') {
+        const { data: sol } = await db.from('solicitudes_refuerzo')
+          .select('id, estado, player_id, players!inner(name, nickname, team_id)')
+          .eq('id', cuerpo.solicitud_id).eq('match_id', partido.id).maybeSingle();
+        if (!sol) return json({ enviados: 0, motivo: 'sin pedido' });
+        const refuerzo = sol.players as unknown as { name: string; nickname: string | null; team_id: number };
+        if (cuerpo.tipo === 'refuerzo') {
+          if (sol.estado !== 'Pendiente') return json({ enviados: 0, motivo: 'ya respondido' });
+          const { data: equipo } = await db.from('team_settings').select('team_name').eq('id', partido.team_id).maybeSingle();
+          aviso = { title: `🤝 ${String(equipo?.team_name || 'Un equipo').slice(0, 40)} te pide de refuerzo`, body: `${cuando}${lugar}. ¿Juegas?`, url: '/profile#refuerzos', tag: `refuerzo-${sol.id}` };
+          jugadores = [sol.player_id];
+          equipoDestino = refuerzo.team_id;
+        } else {
+          const nombre = refuerzo.nickname || refuerzo.name;
+          aviso = sol.estado === 'Aceptada'
+            ? { title: `✅ ${nombre} juega de refuerzo`, body: `${cuando}${lugar}. Ya está en la lista como invitado.`, url: '/dashboard', tag: `refuerzo-${sol.id}` }
+            : { title: `${nombre} no puede jugar`, body: `${cuando}${lugar}. Busca otro refuerzo.`, url: '/dashboard', tag: `refuerzo-${sol.id}` };
+          const { data } = await db.from('players').select('id').eq('team_id', partido.team_id).in('match_role', ['captain', 'subcaptain']);
+          jugadores = (data ?? []).map((j: { id: string }) => j.id);
+        }
+      } else {
+        return json({ error: 'Tipo desconocido' }, 400);
+      }
     }
     if (jugadores.length === 0) return json({ enviados: 0 });
 
