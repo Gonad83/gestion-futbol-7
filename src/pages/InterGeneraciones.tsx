@@ -3,7 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
   Trophy, Users, FileText, Download, Upload, Image as ImageIcon, Video, Plus, Trash2, Check, X,
-  Copy, Pencil, CalendarDays, MapPin, Wallet, Search, ChevronLeft, ChevronRight, Play,
+  Copy, Pencil, CalendarDays, MapPin, Wallet, Search, ChevronLeft, ChevronRight, Play, UserPlus,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
@@ -12,6 +12,7 @@ import TorneoInterGen from '../components/TorneoInterGen';
 import ReglasInterGen from '../components/ReglasInterGen';
 import { tienePrograma } from '../lib/programaInterGen';
 import { copiarTexto } from '../lib/copiarTexto';
+import { PREFIJO_INVITADO, type Inscrito } from '../lib/formacionInterGen';
 
 /**
  * Inter Generaciones SSCC: una edición por año. Cada edición tiene su lista de
@@ -39,8 +40,17 @@ type Edition = {
   bases_path: string | null;
 };
 
-type Player = { id: string; name: string; nickname: string | null; photo_url: string | null; position: string | null; status: string | null };
-type Participant = { id: string; player_id: string; paid: boolean; paid_at: string | null };
+type Player = { id: string; name: string; nickname: string | null; photo_url: string | null; position: string | null; status: string | null; rating?: number | null };
+/** Inscrito: de la plantilla (player_id) o invitado de fuera (guest_name). */
+type Participant = { id: string; player_id: string | null; guest_name: string | null; guest_position: string | null; paid: boolean; paid_at: string | null };
+const CAMPOS_INSCRITO = 'id, player_id, guest_name, guest_position, paid, paid_at';
+const PUESTOS_INVITADO = ['Arquero', 'Defensa', 'Mediocampista', 'Delantero'];
+
+/** El invitado no tiene ficha: se arma una con lo que se anotó al inscribirlo. */
+const fichaInvitado = (pt: Participant): Player => ({
+  id: `${PREFIJO_INVITADO}${pt.id}`, name: pt.guest_name || 'Invitado', nickname: null, photo_url: null,
+  position: pt.guest_position, status: null, rating: null,
+});
 type Media = { id: string; kind: 'photo' | 'video'; url: string; storage_path: string | null; caption: string | null; uploaded_by: string | null; created_at: string };
 
 const fechaLarga = (d: string | null) => (d ? format(parseISO(d), "d 'de' MMMM yyyy", { locale: es }) : null);
@@ -77,7 +87,7 @@ export default function InterGeneraciones() {
     (async () => {
       const [{ data: eds }, { data: pls }] = await Promise.all([
         supabase.from('intergen_editions').select('year').eq('team_id', teamId).order('year', { ascending: false }),
-        supabase.from('players').select('id, name, nickname, photo_url, position, status').eq('team_id', teamId).order('name'),
+        supabase.from('players').select('id, name, nickname, photo_url, position, status, rating').eq('team_id', teamId).order('name'),
       ]);
       const ys = new Set<number>((eds || []).map((e: { year: number }) => e.year));
       ys.add(currentYear);
@@ -101,7 +111,7 @@ export default function InterGeneraciones() {
     setEdition((ed as Edition) || null);
     if (ed) {
       const [{ data: parts }, { data: med }] = await Promise.all([
-        supabase.from('intergen_participants').select('id, player_id, paid, paid_at').eq('edition_id', ed.id),
+        supabase.from('intergen_participants').select(CAMPOS_INSCRITO).eq('edition_id', ed.id),
         supabase.from('intergen_media').select('*').eq('edition_id', ed.id).order('created_at', { ascending: false }),
       ]);
       setParticipants((parts as Participant[]) || []);
@@ -132,15 +142,19 @@ export default function InterGeneraciones() {
   const playerById = useMemo(() => new Map(players.map(p => [p.id, p])), [players]);
   const roster = useMemo(
     () => participants
-      .map(pt => ({ ...pt, player: playerById.get(pt.player_id) }))
+      .map(pt => ({ ...pt, player: pt.player_id ? playerById.get(pt.player_id) : fichaInvitado(pt) }))
       .filter(r => r.player)
       .sort((a, b) => a.player!.name.localeCompare(b.player!.name)),
     [participants, playerById],
   );
 
-  // Los inscritos son a quienes se convoca a cada partido del torneo.
-  const plantel = useMemo(
-    () => roster.map(r => ({ id: r.player!.id, name: r.player!.name, photo_url: r.player!.photo_url })),
+  // Los inscritos son a quienes se convoca a cada partido del torneo; a la
+  // formación solo entran los que tienen la cuota pagada.
+  const plantel = useMemo<Inscrito[]>(
+    () => roster.map(r => ({
+      id: r.player!.id, name: r.player!.name, photo_url: r.player!.photo_url,
+      participanteId: r.id, pagado: r.paid, position: r.player!.position, rating: r.player!.rating ?? null, invitado: !r.player_id,
+    })),
     [roster],
   );
 
@@ -555,6 +569,7 @@ function JugadoresTab({ edition, isAdmin, players, roster, participants, onChang
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
+  const [invitado, setInvitado] = useState({ nombre: '', puesto: PUESTOS_INVITADO[3]! });
 
   const inscritos = new Set(participants.map(p => p.player_id));
   const disponibles = players
@@ -565,13 +580,30 @@ function JugadoresTab({ edition, isAdmin, players, roster, participants, onChang
     if (!selected.size) return;
     setSaving(true);
     const rows = [...selected].map(player_id => ({ edition_id: edition.id, player_id }));
-    const { data, error } = await supabase.from('intergen_participants').insert(rows).select('id, player_id, paid, paid_at');
+    const { data, error } = await supabase.from('intergen_participants').insert(rows).select(CAMPOS_INSCRITO);
     setSaving(false);
     if (error) { aviso.error('No se pudo agregar: ' + error.message); return; }
     onChange([...participants, ...((data as Participant[]) || [])]);
     setSelected(new Set());
     setPicking(false);
     setSearch('');
+  };
+
+  /** Alguien que no está en la plantilla: se inscribe solo con nombre y puesto. */
+  const addInvitado = async () => {
+    const nombre = invitado.nombre.trim().replace(/\s+/g, ' ');
+    if (nombre.length < 2) return;
+    const igual = (a: string) => a.trim().toLowerCase() === nombre.toLowerCase();
+    if (roster.some(r => igual(r.player!.name))) { aviso.error(`${nombre} ya está en la lista.`); return; }
+    if (players.some(p => igual(p.name))) { aviso.error(`${nombre} está en la plantilla: márcalo en la lista de arriba.`); return; }
+    setSaving(true);
+    const { data, error } = await supabase.from('intergen_participants')
+      .insert({ edition_id: edition.id, guest_name: nombre, guest_position: invitado.puesto }).select(CAMPOS_INSCRITO).single();
+    setSaving(false);
+    if (error) { aviso.error('No se pudo agregar: ' + error.message); return; }
+    onChange([...participants, data as Participant]);
+    setInvitado(v => ({ ...v, nombre: '' }));
+    aviso.ok(`${nombre} quedó inscrito. Marca su pago cuando pague la cuota.`);
   };
 
   const togglePaid = async (pt: Participant) => {
@@ -613,7 +645,7 @@ function JugadoresTab({ edition, isAdmin, players, roster, participants, onChang
             <button onClick={() => setSelected(new Set(disponibles.map(p => p.id)))} className="text-xs font-bold text-soccer-green px-2 whitespace-nowrap">Todos</button>
           </div>
           <div className="max-h-80 overflow-y-auto custom-scrollbar grid sm:grid-cols-2 gap-1.5">
-            {disponibles.length === 0 && <p className="text-sm text-white/40 p-3">No quedan jugadores por agregar.</p>}
+            {disponibles.length === 0 && <p className="text-sm text-white/60 p-3">{search ? 'Nadie de la plantilla con ese nombre.' : 'No quedan jugadores de la plantilla por agregar.'}</p>}
             {disponibles.map(p => {
               const on = selected.has(p.id);
               return (
@@ -637,6 +669,25 @@ function JugadoresTab({ edition, isAdmin, players, roster, participants, onChang
               {saving ? 'Agregando…' : `Agregar ${selected.size || ''}`}
             </button>
           </div>
+
+          {/* Fuera de la plantilla */}
+          <form className="mt-4 rounded-2xl p-4" style={{ background: '#1c2026' }}
+            onSubmit={e => { e.preventDefault(); addInvitado(); }}>
+            <p className="text-sm font-bold text-white flex items-center gap-2"><UserPlus size={16} className="text-soccer-green" /> ¿No está en la plantilla?</p>
+            <p className="text-xs text-white/60 mt-0.5 mb-3">Inscríbelo solo para este torneo. No entra a la plantilla ni a las cuotas del equipo.</p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input className="input-field flex-1" placeholder="Nombre y apellido" aria-label="Nombre del jugador" maxLength={60}
+                value={invitado.nombre} onChange={e => setInvitado(v => ({ ...v, nombre: e.target.value }))} />
+              <select className="input-field sm:w-44" aria-label="Puesto" style={{ background: '#10141a' }}
+                value={invitado.puesto} onChange={e => setInvitado(v => ({ ...v, puesto: e.target.value }))}>
+                {PUESTOS_INVITADO.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <button type="submit" disabled={invitado.nombre.trim().length < 2 || saving}
+                className="btn-primary px-5 py-2 rounded-xl text-sm font-bold disabled:opacity-40 whitespace-nowrap">
+                Inscribir
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -652,7 +703,10 @@ function JugadoresTab({ edition, isAdmin, players, roster, participants, onChang
               <Avatar p={r.player!} size={38} />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-white truncate">{r.player!.name}</p>
-                <p className="text-[11px] text-white/50 truncate">{r.player!.position || '—'}</p>
+                <p className="text-[11px] text-white/50 truncate">
+                  {r.player!.position || '—'}
+                  {!r.player_id && <span className="font-bold" style={{ color: '#9acbff' }}> · Fuera de la plantilla</span>}
+                </p>
               </div>
               <button disabled={!isAdmin} onClick={() => togglePaid(r)}
                 className="px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all disabled:cursor-default"

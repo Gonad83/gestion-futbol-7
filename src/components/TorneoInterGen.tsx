@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Clock, Copy, MapPin, Trophy, Users, Coffee, PartyPopper, Pencil, Trash2, ClipboardList } from 'lucide-react';
+import { CalendarDays, Check, Clock, Copy, MapPin, Trophy, Users, Coffee, PartyPopper, Pencil, Trash2, ClipboardList, Shirt } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { aviso, confirmar } from '../lib/avisos';
 import { copiarTexto } from '../lib/copiarTexto';
 import ConvocatoriaInterGen from './ConvocatoriaInterGen';
-import { contarConvocatoria, textoConvocatorias, type Convocado, type EstadoConvocatoria, type JugadorPlantel } from '../lib/convocatoria';
+import FormacionInterGen from './FormacionInterGen';
+import { contarConvocatoria, textoConvocatorias, type Convocado, type EstadoConvocatoria } from '../lib/convocatoria';
+import { PREFIJO_INVITADO, type FormacionGuardada, type Inscrito } from '../lib/formacionInterGen';
 import {
   ESCUDOS, NOSOTROS, PROGRAMAS, calcularTorneo, ganadorDe,
   type Cruce, type FilaTabla, type Partido, type Resultado,
@@ -24,8 +26,8 @@ const CAMPOS = 'match_code, home_goals, away_goals, home_yellows, away_yellows, 
 
 type Props = {
   year: number; teamId: number; puedeEditar: boolean;
-  /** Con la edición creada: los inscritos marcan a qué partidos van. */
-  convocatoria?: { edicionId: string; plantel: JugadorPlantel[]; miJugadorId: string | null };
+  /** Con la edición creada: los inscritos marcan a qué partidos van y se arma la formación. */
+  convocatoria?: { edicionId: string; plantel: Inscrito[]; miJugadorId: string | null };
 };
 
 export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria }: Props) {
@@ -36,17 +38,30 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
   const [convocatoriaAbierta, setConvocatoriaAbierta] = useState<string | null>(null);
   const cerrarConvocatoria = useCallback(() => setConvocatoriaAbierta(null), []);
   const [copiadas, setCopiadas] = useState(false);
+  const [formaciones, setFormaciones] = useState<Map<string, FormacionGuardada>>(new Map());
+  const [formacionAbierta, setFormacionAbierta] = useState<string | null>(null);
+  const cerrarFormacion = useCallback(() => setFormacionAbierta(null), []);
   const edicionId = convocatoria?.edicionId;
 
   useEffect(() => {
     if (!edicionId) return;
     let vigente = true;
     (async () => {
-      const { data, error } = await supabase.from('intergen_callups')
-        .select('edition_id, match_code, player_id, status').eq('edition_id', edicionId);
+      const [{ data, error }, { data: forms, error: errorForms }] = await Promise.all([
+        supabase.from('intergen_callups')
+          .select('edition_id, match_code, player_id, participant_id, status').eq('edition_id', edicionId),
+        supabase.from('intergen_lineups').select('match_code, formation, starters').eq('edition_id', edicionId),
+      ]);
       if (!vigente) return;
-      if (error) { aviso.error('No se pudo cargar la convocatoria'); return; }
-      setConvocados((data as Convocado[]) || []);
+      if (error) aviso.error('No se pudo cargar la convocatoria');
+      // Los invitados no tienen ficha: su respuesta va atada a la inscripción.
+      else setConvocados(((data as FilaConvocado[]) || []).map(c => ({
+        edition_id: c.edition_id, match_code: c.match_code, status: c.status,
+        player_id: c.player_id ?? `${PREFIJO_INVITADO}${c.participant_id}`,
+      })));
+      if (errorForms) aviso.error('No se pudieron cargar las formaciones');
+      else setFormaciones(new Map(((forms as (FormacionGuardada & { match_code: string })[]) || [])
+        .map(f => [f.match_code, { formation: f.formation, starters: Array.isArray(f.starters) ? f.starters : [] }])));
     })();
     return () => { vigente = false; };
   }, [edicionId]);
@@ -67,13 +82,26 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
     const antes = convocados;
     const sinEl = antes.filter(c => !(c.match_code === codigo && c.player_id === jugadorId));
     setConvocados(estado ? [...sinEl, { edition_id: edicionId, match_code: codigo, player_id: jugadorId, status: estado }] : sinEl);
+    const invitado = jugadorId.startsWith(PREFIJO_INVITADO);
+    const columna = invitado ? 'participant_id' : 'player_id';
+    const id = invitado ? jugadorId.slice(PREFIJO_INVITADO.length) : jugadorId;
     const { error } = estado
       ? await supabase.from('intergen_callups').upsert(
-          { edition_id: edicionId, match_code: codigo, player_id: jugadorId, status: estado, updated_at: new Date().toISOString() },
-          { onConflict: 'edition_id,match_code,player_id' })
+          { edition_id: edicionId, match_code: codigo, [columna]: id, status: estado, updated_at: new Date().toISOString() },
+          { onConflict: `edition_id,match_code,${columna}` })
       : await supabase.from('intergen_callups').delete()
-          .eq('edition_id', edicionId).eq('match_code', codigo).eq('player_id', jugadorId);
+          .eq('edition_id', edicionId).eq('match_code', codigo).eq(columna, id);
     if (error) { aviso.error('No se pudo guardar la convocatoria'); setConvocados(antes); }
+  };
+
+  const guardarFormacion = async (codigo: string, f: FormacionGuardada) => {
+    if (!edicionId) return false;
+    const { error } = await supabase.from('intergen_lineups').upsert(
+      { edition_id: edicionId, match_code: codigo, formation: f.formation, starters: f.starters, updated_at: new Date().toISOString() },
+      { onConflict: 'edition_id,match_code' });
+    if (error) { aviso.error('No se pudo guardar la formación: ' + error.message); return false; }
+    setFormaciones(prev => new Map(prev).set(codigo, f));
+    return true;
   };
 
   useEffect(() => {
@@ -134,6 +162,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
   );
 
   const abierta = nuestros.find(n => n.partido.codigo === convocatoriaAbierta);
+  const conFormacion = nuestros.find(n => n.partido.codigo === formacionAbierta);
 
   const tituloDe = (n: (typeof nuestros)[number]) => `${n.equipos.local} vs ${n.equipos.visita}`;
   const cuandoDe = (n: (typeof nuestros)[number]) => `${n.dia} · ${n.hora.split('–')[0]} · Cancha ${n.cancha}`;
@@ -234,6 +263,18 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
                       : { background: 'rgba(68,243,169,0.12)', color: VERDE }}>
                     <ClipboardList size={16} />
                     {faltaYo ? '¿Vas? Responde la convocatoria' : `Convocatoria · ${van === 1 ? '1 va' : `${van} van`}${noVan ? ` · ${noVan === 1 ? '1 no puede' : `${noVan} no pueden`}` : ''}${noLlegaron ? ` · ${noLlegaron === 1 ? '1 no llegó' : `${noLlegaron} no llegaron`}` : ''}`}
+                  </button>
+                );
+              })()}
+              {convocatoria && (() => {
+                const f = formaciones.get(n.partido.codigo);
+                if (!f && !puedeEditar) return null;
+                return (
+                  <button onClick={() => setFormacionAbierta(n.partido.codigo)}
+                    className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all hover:brightness-110 active:scale-95"
+                    style={{ background: 'rgba(255,208,139,0.12)', color: ORO }}>
+                    <Shirt size={16} />
+                    {f ? `Formación · ${f.formation}` : 'Armar formación'}
                   </button>
                 );
               })()}
@@ -399,11 +440,26 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           onMarcar={(jugadorId, estado) => marcarConvocatoria(abierta.partido.codigo, jugadorId, estado)}
           onCerrar={cerrarConvocatoria} />
       )}
+      {convocatoria && conFormacion && (
+        <FormacionInterGen
+          key={conFormacion.partido.codigo}
+          titulo={tituloDe(conFormacion)}
+          cuando={cuandoDe(conFormacion)}
+          plantel={convocatoria.plantel}
+          respuestas={respuestasPorPartido.get(conFormacion.partido.codigo) ?? SIN_RESPUESTAS}
+          guardada={formaciones.get(conFormacion.partido.codigo)}
+          miJugadorId={convocatoria.miJugadorId} puedeEditar={puedeEditar}
+          onGuardar={f => guardarFormacion(conFormacion.partido.codigo, f)}
+          onCerrar={cerrarFormacion} />
+      )}
     </div>
   );
 }
 
 const SIN_RESPUESTAS = new Map<string, EstadoConvocatoria>();
+
+/** Fila de intergen_callups: de un jugador de la plantilla o de un invitado. */
+type FilaConvocado = Omit<Convocado, 'player_id'> & { player_id: string | null; participant_id: string | null };
 
 function FilaGrupo({ f, i, copa }: { f: FilaTabla; i: number; copa: 'oro' | 'plata' | null }) {
   const yo = f.equipo === NOSOTROS;
