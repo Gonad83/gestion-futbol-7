@@ -20,7 +20,7 @@ const PESTANAS: Record<Formacion, { id: Filtro; nombre: string; color: string; b
   '1321': [
     { id: 'sistema', nombre: 'El sistema', color: color('1321'), bajada: 'Cómo se para y se mueve el equipo en 1-3-2-1.' },
     { id: 'posicion', nombre: 'Por posición', color: color('posicion'), bajada: 'Qué hace cada puesto.' },
-    { id: 'principios', nombre: 'Principios de juego', color: color('intermedio'), bajada: 'Valen para cualquier formación. La pizarra los muestra con fichas del 1-2-3-1.' },
+    { id: 'principios', nombre: 'Principios de juego', color: color('intermedio'), bajada: 'Pases, apoyos, presión y relevos, con el equipo parado en 1-3-2-1.' },
   ],
   '1231': [
     { id: 'basico', nombre: 'Básico', color: color('basico'), bajada: 'Lo que todo el equipo tiene que saber.' },

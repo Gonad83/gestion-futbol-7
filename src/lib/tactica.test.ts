@@ -78,13 +78,16 @@ describe('lecciones de táctica', () => {
     expect(FORMACIONES[0].id).toBe('1321');
     const de = (f: '1321' | '1231') => LECCIONES.filter(l => sirveEn(l, f)).map(l => l.id);
     expect(de('1321')).toContain('1321-sistema');
-    expect(de('1321')).toContain('pared');
-    expect(de('1321')).not.toContain('sistema');
-    expect(de('1321')).not.toContain('pos-bandas');
-    expect(de('1231')).toContain('sistema');
+    expect(de('1321')).toContain('pared-1321');
+    expect(de('1321')).not.toContain('pared');
+    expect(de('1231')).toContain('pared');
     expect(de('1231')).not.toContain('1321-sistema');
+    // En 1-3-2-1 siempre se ve al equipo completo: arquero, tres, dos y uno.
+    for (const l of LECCIONES.filter(x => sirveEn(x, '1321'))) {
+      expect(Object.keys(l.inicio).filter(id => !id.startsWith('r')).sort(), l.id).toEqual(['AR', 'CT', 'DC', 'LD', 'LI', 'MD', 'MI']);
+    }
     // Ninguna lección queda fuera de las dos formaciones.
-    expect(LECCIONES.filter(l => !sirveEn(l, '1321') && !sirveEn(l, '1231'))).toEqual([]);
+    expect(LECCIONES.filter(l => sirveEn(l, '1321') === sirveEn(l, '1231'))).toEqual([]);
     // En cada formación, cada puesto tiene lecciones propias.
     for (const f of FORMACIONES) for (const p of PUESTOS) expect(leccionesPara(p.id, f.id).length, `${p.id} en ${f.id}`).toBeGreaterThan(3);
   });
