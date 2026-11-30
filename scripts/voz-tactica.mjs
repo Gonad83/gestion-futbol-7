@@ -1,0 +1,83 @@
+/**
+ * Narración de las lecciones de táctica (voz generada con ElevenLabs).
+ *
+ *   node scripts/voz-tactica.mjs --texto <id>          imprime el texto a narrar, con una
+ *                                                      pausa de 2 s entre paso y paso
+ *   node scripts/voz-tactica.mjs <id> <audio.mp3>      corta ese audio en un archivo por paso
+ *   node scripts/voz-tactica.mjs --pendientes          lecciones sin voz y cuántos caracteres suman
+ *
+ * El audio se corta en los silencios largos, así que tiene que venir del texto
+ * de --texto. Deja public/audio/tactica/<id>-<paso>.mp3 y anota la duración de
+ * cada paso en src/lib/tacticaVoz.json, que es lo que usan la app y los videos.
+ * Necesita ffmpeg en el PATH.
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LECCIONES } from '../src/lib/tactica.ts';
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+const carpeta = join(raiz, 'public', 'audio', 'tactica');
+const indice = join(raiz, 'src', 'lib', 'tacticaVoz.json');
+const PAUSA = '<break time="2.0s" />';
+
+/** El texto tal como conviene leerlo en voz alta. */
+const paraLeer = (texto) => texto
+  .replace(/1-2-3-1/g, 'uno, dos, tres, uno')
+  .replace(/1-3-2-1/g, 'uno, tres, dos, uno')
+  .replace(/[«»]/g, '')
+  .replace(/…/g, '.');
+
+const textoDe = (leccion) => leccion.pasos.map((p) => paraLeer(p.texto)).join(` ${PAUSA} `);
+
+function ffmpeg(args) {
+  const r = spawnSync('ffmpeg', ['-hide_banner', ...args], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(r.stderr.slice(-800));
+  return r.stderr;
+}
+
+const [a, b] = process.argv.slice(2);
+const voz = JSON.parse(readFileSync(indice, 'utf8'));
+
+if (a === '--pendientes') {
+  let total = 0;
+  for (const l of LECCIONES.filter((x) => !voz[x.id])) {
+    const largo = textoDe(l).length;
+    total += largo;
+    console.log(`${l.id.padEnd(22)} ${largo}`);
+  }
+  console.log(`Total: ${total} caracteres`);
+} else {
+  const leccion = LECCIONES.find((l) => l.id === (a === '--texto' ? b : a));
+  if (!leccion) throw new Error('Indica una lección que exista');
+
+  if (a === '--texto') {
+    console.log(textoDe(leccion));
+  } else {
+    if (!b) throw new Error('Falta el archivo de audio');
+    const registro = ffmpeg(['-i', b, '-af', 'silencedetect=noise=-38dB:d=1.2', '-f', 'null', '-']);
+    const inicios = [...registro.matchAll(/silence_start: ([\d.]+)/g)].map((m) => Number(m[1]));
+    const finales = [...registro.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+    const total = Number(registro.match(/Duration: (\d+):(\d+):([\d.]+)/).slice(1).reduce((s, v) => s * 60 + Number(v), 0));
+
+    // Cada silencio largo separa dos pasos; uno al final del audio no cuenta.
+    const cortes = inicios.map((ini, i) => ({ ini, fin: finales[i] ?? total })).filter((c) => c.fin < total - 0.3 && c.ini > 0.3);
+    if (cortes.length !== leccion.pasos.length - 1) {
+      throw new Error(`Se esperaban ${leccion.pasos.length - 1} pausas y se encontraron ${cortes.length}: revisa el audio.`);
+    }
+
+    mkdirSync(carpeta, { recursive: true });
+    const duraciones = [];
+    for (let i = 0; i < leccion.pasos.length; i++) {
+      const desde = i === 0 ? 0 : Math.max(0, cortes[i - 1].fin - 0.08);
+      const hasta = i < cortes.length ? cortes[i].ini + 0.25 : total;
+      ffmpeg(['-y', '-ss', desde.toFixed(3), '-to', hasta.toFixed(3), '-i', b, '-ac', '1', '-b:a', '64k', join(carpeta, `${leccion.id}-${i + 1}.mp3`)]);
+      duraciones.push(Math.round((hasta - desde) * 1000));
+    }
+    voz[leccion.id] = duraciones;
+    const ordenado = Object.fromEntries(LECCIONES.filter((l) => voz[l.id]).map((l) => [l.id, voz[l.id]]));
+    writeFileSync(indice, `${JSON.stringify(ordenado, null, 2)}\n`);
+    console.log(`${leccion.id}: ${duraciones.map((d) => (d / 1000).toFixed(1)).join(' + ')} s`);
+  }
+}

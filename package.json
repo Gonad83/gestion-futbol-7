@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "videos:tactica": "node scripts/videos-tactica.mjs"
+    "videos:tactica": "node scripts/videos-tactica.mjs",
+    "voz:tactica": "node scripts/voz-tactica.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.99.2",

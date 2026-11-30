@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BIBLIOGRAFIA, LECCIONES, NIVELES, estadosDe, posBalon } from './tactica';
+import { BIBLIOGRAFIA, LECCIONES, NIVELES, PUESTOS, estadosDe, leccionesPara, posBalon, puestoDe } from './tactica';
 
 describe('lecciones de táctica', () => {
   it('tienen identificadores únicos y hay lecciones en todos los niveles', () => {
@@ -56,6 +56,22 @@ describe('lecciones de táctica', () => {
     const videos = Object.keys(import.meta.glob('../../public/videos/tactica/*.mp4'));
     const sinVideo = LECCIONES.filter(l => !videos.some(v => v.endsWith(`/${l.id}.mp4`))).map(l => l.id);
     expect(sinVideo).toEqual([]);
+  });
+
+  it('reconoce el puesto de la ficha y le recomienda primero sus lecciones', () => {
+    expect(puestoDe('Lateral Derecho')).toBe('lateral');
+    expect(puestoDe('Defensa Central')).toBe('defensa');
+    expect(puestoDe('Medio Defensivo (MCD)')).toBe('medio');
+    expect(puestoDe('Extremo Izquierdo')).toBe('banda');
+    expect(puestoDe('Delantero Centro (9)')).toBe('delantero');
+    expect(puestoDe('Arquero')).toBe('arquero');
+    expect(puestoDe(null)).toBeNull();
+    for (const { id } of PUESTOS) {
+      const lista = leccionesPara(id);
+      expect(lista.length).toBeGreaterThan(4);
+      expect(lista[0].puestos?.[0]).toBe(id);
+    }
+    expect(leccionesPara('lateral')[0].id).toBe('lat-segundo-palo');
   });
 
   it('acumula los movimientos y deja el balón con quien lo recibe', () => {

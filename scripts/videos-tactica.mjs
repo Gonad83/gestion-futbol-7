@@ -11,19 +11,17 @@
  */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
-import { LECCIONES, NIVELES, esRival, estadosDe, posBalon } from '../src/lib/tactica.ts';
+import { LECCIONES, NIVELES, duracionPaso, esRival, estadosDe, posBalon } from '../src/lib/tactica.ts';
 
 const ANCHO = 720;
 const ALTO = 1280;
 const FPS = 30;
 const ESPERA_INICIAL = 1000;
 const TARJETA_FINAL = 6000;
-const DURACION_MOVIMIENTO = 1500;
-const pausaLectura = (texto) => 1500 + texto.length * 42;
 
 const NUESTRO = '#44f3a9';
 const RIVAL = '#f87171';
@@ -35,7 +33,11 @@ const ESCALA = 8.5;
 const CANCHA_X = (ANCHO - 75 * ESCALA) / 2;
 const CANCHA_Y = 366;
 
-const destino = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'videos', 'tactica');
+const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+const destino = join(raiz, 'public', 'videos', 'tactica');
+const audios = join(raiz, 'public', 'audio', 'tactica');
+/** Duración de la narración de cada paso, por lección (lo escribe scripts/voz-tactica.mjs). */
+const VOZ = JSON.parse(readFileSync(join(raiz, 'src', 'lib', 'tacticaVoz.json'), 'utf8'));
 
 const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const mezcla = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -189,7 +191,10 @@ const pixeles = (svg) => new Resvg(svg, {
 }).render().pixels;
 
 async function grabar(leccion) {
-  const salida = join(destino, `${leccion.id}.mp4`);
+  const voz = VOZ[leccion.id];
+  const final = join(destino, `${leccion.id}.mp4`);
+  // Con narración se graba primero la imagen sola y después se le suma el audio.
+  const salida = voz ? join(destino, `${leccion.id}.mudo.mp4`) : final;
   const ffmpeg = spawn('ffmpeg', [
     '-y', '-loglevel', 'error',
     '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${ANCHO}x${ALTO}`, '-r', String(FPS), '-i', '-',
@@ -199,10 +204,7 @@ async function grabar(leccion) {
   const escribir = async (buffer) => { if (!ffmpeg.stdin.write(buffer)) await once(ffmpeg.stdin, 'drain'); };
 
   const estados = estadosDe(leccion);
-  const duraciones = leccion.pasos.map((paso) => {
-    const mov = paso.mueve || paso.balon !== undefined ? DURACION_MOVIMIENTO : 0;
-    return { mov, total: mov + pausaLectura(paso.texto) };
-  });
+  const duraciones = leccion.pasos.map((p, i) => duracionPaso(p, voz?.[i]));
   const paso = 1000 / FPS;
   let reloj = 0;
   let cuadros = 0;
@@ -214,13 +216,35 @@ async function grabar(leccion) {
       await escribir(pixeles(cuadro(leccion, estados, duraciones, i, ms, reloj)));
     }
   }
-  const final = pixeles(tarjetaFinal(leccion));
-  for (let ms = 0; ms < TARJETA_FINAL; ms += paso, cuadros++) await escribir(final);
+  const tarjeta = pixeles(tarjetaFinal(leccion));
+  for (let ms = 0; ms < TARJETA_FINAL; ms += paso, cuadros++) await escribir(tarjeta);
 
   ffmpeg.stdin.end();
   const [codigo] = await once(ffmpeg, 'close');
   if (codigo !== 0) throw new Error(`ffmpeg falló con ${leccion.id} (código ${codigo})`);
-  console.log(`${leccion.id}.mp4  ${(cuadros / FPS).toFixed(0)} s`);
+
+  if (voz) {
+    // Cada narración entra justo cuando empieza su paso.
+    const entradas = [];
+    const filtros = [];
+    let inicio = ESPERA_INICIAL;
+    duraciones.forEach((d, i) => {
+      entradas.push('-i', join(audios, `${leccion.id}-${i + 1}.mp3`));
+      filtros.push(`[${i + 1}:a]adelay=${Math.round(inicio)}:all=1[a${i}]`);
+      inicio += Math.ceil(d.total / paso) * paso;
+    });
+    const mezcla = `${filtros.join(';')};${duraciones.map((_, i) => `[a${i}]`).join('')}amix=inputs=${duraciones.length}:normalize=0[voz]`;
+    const mezclar = spawn('ffmpeg', [
+      '-y', '-loglevel', 'error', '-i', salida, ...entradas, '-filter_complex', mezcla,
+      '-map', '0:v', '-map', '[voz]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
+      '-t', (cuadros / FPS).toFixed(3), '-movflags', '+faststart', `${final}.tmp.mp4`,
+    ], { stdio: 'inherit' });
+    const [fallo] = await once(mezclar, 'close');
+    rmSync(salida);
+    if (fallo !== 0) throw new Error(`No se pudo sumar la voz a ${leccion.id}`);
+    renameSync(`${final}.tmp.mp4`, final);
+  }
+  console.log(`${leccion.id}.mp4  ${(cuadros / FPS).toFixed(0)} s${voz ? '  con voz' : ''}`);
 }
 
 const args = process.argv.slice(2);

@@ -2,10 +2,22 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, Check, Film, Link2 } from 'lucide-react';
 import { PizarraAnimada } from '../components/PizarraAnimada';
-import { BIBLIOGRAFIA, LECCIONES, NIVELES, type Nivel } from '../lib/tactica';
+import { useAuth } from '../hooks/useAuth';
+import { BIBLIOGRAFIA, LECCIONES, NIVELES, PUESTOS, leccionesPara, puestoDe, type Nivel, type Puesto } from '../lib/tactica';
 import { cn } from '../lib/utils';
 
 const CLAVE_VISTAS = 'tactica-vistas';
+const CLAVE_PUESTO = 'tactica-puesto';
+type Filtro = Nivel | 'para-ti';
+
+function leerPuesto(): Puesto | null {
+  try {
+    const guardado = localStorage.getItem(CLAVE_PUESTO);
+    return PUESTOS.some((p) => p.id === guardado) ? (guardado as Puesto) : null;
+  } catch {
+    return null;
+  }
+}
 
 function leerVistas(): string[] {
   try {
@@ -19,15 +31,32 @@ function leerVistas(): string[] {
 /** Escuela táctica: lecciones animadas de fútbol 7, de lo básico a lo avanzado. */
 export default function Tactica() {
   const [params, setParams] = useSearchParams();
-  const leccion = LECCIONES.find((l) => l.id === params.get('l')) ?? LECCIONES[0];
+  // El puesto sale de la ficha del jugador; si lo cambia a mano, manda lo elegido.
+  const { playerProfile } = useAuth();
+  const puestoFicha = puestoDe(playerProfile?.position);
+  const [puestoElegido, setPuestoElegido] = useState<Puesto | null>(leerPuesto);
+  const puesto = puestoElegido ?? puestoFicha;
+  const paraTi = puesto ? leccionesPara(puesto) : [];
+
+  // Sin lección en el enlace se abre la primera que le sirve a su puesto.
+  const leccion = LECCIONES.find((l) => l.id === params.get('l')) ?? paraTi[0] ?? LECCIONES[0];
   const indice = LECCIONES.indexOf(leccion);
-  const siguiente = LECCIONES[indice + 1];
+  const enParaTi = paraTi.indexOf(leccion);
+  // Dentro de sus recomendadas sigue ese orden; al terminarlas, el general.
+  const siguiente = (enParaTi >= 0 ? paraTi[enParaTi + 1] : undefined) ?? LECCIONES[indice + 1];
   const nivel = NIVELES.find((n) => n.id === leccion.nivel)!;
 
   // El nivel elegido a mano vale mientras no se cambie de lección; al abrir
   // otra, la lista muestra el nivel de esa lección.
-  const [eleccion, setEleccion] = useState<{ leccion: string; nivel: Nivel } | null>(null);
-  const filtro = eleccion?.leccion === leccion.id ? eleccion.nivel : leccion.nivel;
+  const [eleccion, setEleccion] = useState<{ leccion: string; nivel: Filtro } | null>(null);
+  const filtroElegido = eleccion?.leccion === leccion.id ? eleccion.nivel : enParaTi >= 0 ? 'para-ti' : leccion.nivel;
+  const filtro: Filtro = filtroElegido === 'para-ti' && !puesto ? leccion.nivel : filtroElegido;
+
+  const elegirPuesto = (id: Puesto) => {
+    setPuestoElegido(id);
+    setEleccion({ leccion: leccion.id, nivel: 'para-ti' });
+    try { localStorage.setItem(CLAVE_PUESTO, id); } catch { /* sin almacenamiento, vale solo esta visita */ }
+  };
   const [guardadas] = useState<string[]>(leerVistas);
   const [abiertas, setAbiertas] = useState<string[]>([]);
   const [enlaceCopiado, setEnlaceCopiado] = useState('');
@@ -40,8 +69,10 @@ export default function Tactica() {
     try { localStorage.setItem(CLAVE_VISTAS, vistasGuardar); } catch { /* sin almacenamiento, no se guarda */ }
   }, [vistasGuardar]);
 
-  const abrir = (id: string) => {
+  const abrir = (id: string, mismaPestana = false) => {
     setAbiertas((previas) => [...previas, leccion.id]);
+    // Desde la lista se queda en la pestaña donde estaba; «Siguiente» va a la de la lección.
+    if (mismaPestana) setEleccion({ leccion: id, nivel: filtro });
     setParams({ l: id });
     document.getElementById('leccion')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -79,6 +110,17 @@ export default function Tactica() {
       setPreparandoVideo(false);
     }
   };
+
+  const vistasParaTi = paraTi.filter((l) => vistas.includes(l.id)).length;
+  const pestanas: { id: Filtro; nombre: string; color: string; bajada: string }[] = [
+    ...(puesto ? [{
+      id: 'para-ti' as const,
+      nombre: 'Para ti',
+      color: '#44f3a9',
+      bajada: `Lo que más le sirve a tu puesto (${PUESTOS.find((p) => p.id === puesto)!.nombre.toLowerCase()}): llevas ${vistasParaTi} de ${paraTi.length}. Después, sigue con las demás pestañas.`,
+    }] : []),
+    ...NIVELES,
+  ];
 
   const vistasValidas = vistas.filter((id) => LECCIONES.some((l) => l.id === id)).length;
 
@@ -157,8 +199,35 @@ export default function Tactica() {
       <section aria-labelledby="titulo-lecciones" className="space-y-4">
         <h2 id="titulo-lecciones" className="font-headline text-xl font-black tracking-tight text-white">Todas las lecciones</h2>
 
+        <div className="rounded-2xl bg-surface-low p-4">
+          <p className="text-sm font-semibold text-white/85">
+            {puesto ? 'Tu puesto' : '¿En qué puesto juegas?'}
+            <span className="font-normal text-white/50">
+              {puesto
+                ? puestoElegido || !playerProfile?.position ? ' · elegido por ti' : ` · según tu ficha (${playerProfile.position})`
+                : ' Elige uno y te mostramos primero las lecciones que más te sirven.'}
+            </span>
+          </p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            {PUESTOS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={puesto === p.id}
+                onClick={() => elegirPuesto(p.id)}
+                className={cn(
+                  'px-3.5 h-10 rounded-full text-sm font-bold transition-colors',
+                  puesto === p.id ? 'bg-soccer-green text-[#003822]' : 'bg-white/5 text-white/65 hover:text-white hover:bg-white/10',
+                )}
+              >
+                {p.nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" role="tablist" aria-label="Nivel">
-          {NIVELES.map((n) => {
+          {pestanas.map((n) => {
             const activo = filtro === n.id;
             return (
               <button
@@ -178,18 +247,18 @@ export default function Tactica() {
             );
           })}
         </div>
-        <p className="text-sm text-white/55">{NIVELES.find((n) => n.id === filtro)!.bajada}</p>
+        <p className="text-sm text-white/55">{pestanas.find((n) => n.id === filtro)!.bajada}</p>
 
         <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {LECCIONES.map((l, i) => {
-            if (l.nivel !== filtro) return null;
+          {(filtro === 'para-ti' ? paraTi : LECCIONES.filter((l) => l.nivel === filtro)).map((l) => {
+            const i = LECCIONES.indexOf(l);
             const actual = l.id === leccion.id;
             const vista = vistas.includes(l.id);
             return (
               <li key={l.id}>
                 <button
                   type="button"
-                  onClick={() => abrir(l.id)}
+                  onClick={() => abrir(l.id, true)}
                   aria-current={actual ? 'true' : undefined}
                   className={cn(
                     'w-full h-full text-left p-4 rounded-2xl flex gap-3.5 transition-colors',

@@ -1,10 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
-import { esRival, estadosDe, posBalon, type Leccion, type Pos } from '../lib/tactica';
+import { Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { duracionPaso, esRival, estadosDe, posBalon, type Leccion, type Pos } from '../lib/tactica';
+import VOZ from '../lib/tacticaVoz.json';
 
-const DURACION_MOVIMIENTO = 1500;
-/** Tiempo para leer el texto del paso: más largo cuanto más largo el texto. */
-const pausaLectura = (texto: string) => 1500 + texto.length * 42;
+const CLAVE_VOZ = 'tactica-voz';
 const VELOCIDADES = [1, 1.5, 0.5];
 
 const NUESTRO = '#44f3a9';
@@ -36,10 +35,17 @@ interface Reloj { paso: number; ms: number }
 export function PizarraAnimada({ leccion, children }: { leccion: Leccion; children?: ReactNode }) {
   const uid = useId().replace(/:/g, '');
   const estados = useMemo(() => estadosDe(leccion), [leccion]);
-  const duraciones = useMemo(() => leccion.pasos.map((p) => {
-    const mov = p.mueve || p.balon !== undefined ? DURACION_MOVIMIENTO : 0;
-    return { mov, total: mov + pausaLectura(p.texto) };
-  }), [leccion]);
+  // Duración en ms de la narración de cada paso, si la lección ya tiene voz.
+  const voz = (VOZ as Record<string, number[]>)[leccion.id];
+  const [conVoz, setConVoz] = useState(() => {
+    try { return localStorage.getItem(CLAVE_VOZ) !== 'no'; } catch { return true; }
+  });
+  const hablando = Boolean(voz) && conVoz;
+  // Con voz, cada paso dura lo que dura su narración.
+  const duraciones = useMemo(
+    () => leccion.pasos.map((p, i) => duracionPaso(p, hablando ? voz[i] : undefined)),
+    [leccion, hablando, voz],
+  );
   const ultimo = leccion.pasos.length - 1;
 
   const sinAnimacion = useMemo(
@@ -52,6 +58,8 @@ export function PizarraAnimada({ leccion, children }: { leccion: Leccion; childr
   const velocidadRef = useRef(velocidad);
   useEffect(() => { velocidadRef.current = velocidad; }, [velocidad]);
 
+  const [vuelta, setVuelta] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const terminado = reloj.paso === ultimo && reloj.ms >= duraciones[ultimo].total;
 
   // Al llegar al final el reloj se detiene solo, sin tocar el botón.
@@ -67,9 +75,12 @@ export function PizarraAnimada({ leccion, children }: { leccion: Leccion; childr
       const real = ahora - antes;
       const dt = (real > 1000 ? 16 : real) * velocidadRef.current;
       antes = ahora;
+      // Mientras suena la narración, manda ella: la pizarra nunca queda atrás de la voz.
+      const audio = audioRef.current;
+      const sonando = audio && !audio.paused && !audio.ended ? audio.currentTime * 1000 : 0;
       setReloj((r) => {
         const total = duraciones[r.paso].total;
-        const ms = r.ms + dt;
+        const ms = Math.max(r.ms + dt, sonando);
         if (ms < total) return { paso: r.paso, ms };
         if (r.paso === ultimo) return r.ms === total ? r : { paso: r.paso, ms: total };
         return { paso: r.paso + 1, ms: 0 };
@@ -80,14 +91,44 @@ export function PizarraAnimada({ leccion, children }: { leccion: Leccion; childr
     return () => cancelAnimationFrame(cuadro);
   }, [corriendo, duraciones, ultimo]);
 
+  // La narración del paso: se crea al entrar al paso (o al repetirlo) y suena
+  // solo mientras la pizarra avanza.
+  useEffect(() => {
+    if (!hablando) return;
+    const audio = new Audio(`/audio/tactica/${leccion.id}-${reloj.paso + 1}.mp3`);
+    audio.playbackRate = velocidadRef.current;
+    audioRef.current = audio;
+    return () => {
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, [hablando, leccion.id, reloj.paso, vuelta]);
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.playbackRate = velocidad;
+    // El navegador puede negarse a sonar antes del primer toque: se sigue sin voz.
+    if (corriendo && !audio.ended) audio.play().catch(() => {});
+    else audio.pause();
+  }, [corriendo, velocidad, hablando, reloj.paso, vuelta]);
+
+  const alternarVoz = () => {
+    setConVoz((v) => {
+      try { localStorage.setItem(CLAVE_VOZ, v ? 'no' : 'si'); } catch { /* sin almacenamiento, vale solo esta visita */ }
+      return !v;
+    });
+  };
+
   const irA = (paso: number) => {
     const destino = Math.max(0, Math.min(ultimo, paso));
     // En pausa se muestra el paso ya resuelto; reproduciendo, se ve el movimiento.
     setReloj({ paso: destino, ms: reproduciendo ? 0 : duraciones[destino].mov });
+    setVuelta((v) => v + 1);
   };
   const reiniciar = () => {
     setReloj({ paso: 0, ms: 0 });
     setReproduciendo(true);
+    setVuelta((v) => v + 1);
   };
   const alternar = () => (terminado ? reiniciar() : setReproduciendo((v) => !v));
 
@@ -239,6 +280,11 @@ export function PizarraAnimada({ leccion, children }: { leccion: Leccion; childr
             >
               {String(velocidad).replace('.', ',')}×
             </button>
+            {voz && (
+              <BotonControl onClick={alternarVoz} etiqueta={conVoz ? 'Quitar la voz' : 'Escuchar la explicación'}>
+                {conVoz ? <Volume2 size={18} /> : <VolumeX size={18} />}
+              </BotonControl>
+            )}
           </div>
 
           <div className="flex justify-center gap-5 mt-4 text-[11px] font-semibold text-white/55">

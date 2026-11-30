@@ -13,6 +13,9 @@
 export type Pos = [number, number];
 export type Nivel = 'basico' | 'intermedio' | 'avanzado' | 'posicion' | '1321';
 
+/** Zona de la cancha donde juega alguien; agrupa los puestos de la ficha del jugador. */
+export type Puesto = 'arquero' | 'defensa' | 'lateral' | 'medio' | 'banda' | 'delantero';
+
 export interface Paso {
   texto: string;
   /** Fichas que se mueven en este paso y a dónde llegan. */
@@ -36,6 +39,8 @@ export interface Leccion {
   balon: string | Pos;
   pasos: Paso[];
   claves: string[];
+  /** Puestos a los que más les sirve esta lección. Sin lista: es para todo el equipo. */
+  puestos?: Puesto[];
   /** Claves de BIBLIOGRAFIA donde se profundiza el tema. */
   fuentes: string[];
 }
@@ -64,6 +69,16 @@ export function posBalon(estado: Estado): Pos {
   return [Math.min(98, x + 3.4), Math.max(1.5, Math.min(98.5, y + (esRival(estado.balon) ? 2.6 : -2.6)))];
 }
 
+/**
+ * Cuánto dura un paso: `mov` es el movimiento de las fichas y `total` incluye
+ * el tiempo para leer el texto o, si el paso tiene narración, para escucharla.
+ */
+export function duracionPaso(paso: Paso, vozMs?: number): { mov: number; total: number } {
+  const mov = paso.mueve || paso.balon !== undefined ? 1500 : 0;
+  const total = vozMs ? Math.max(mov + 1000, vozMs + 700) : mov + 1500 + paso.texto.length * 42;
+  return { mov, total };
+}
+
 export const NIVELES: { id: Nivel; nombre: string; color: string; bajada: string }[] = [
   { id: 'basico', nombre: 'Básico', color: '#44f3a9', bajada: 'Lo que todo el equipo tiene que saber' },
   { id: 'intermedio', nombre: 'Intermedio', color: '#9acbff', bajada: 'Jugar como equipo con y sin balón' },
@@ -71,6 +86,36 @@ export const NIVELES: { id: Nivel; nombre: string; color: string; bajada: string
   { id: 'posicion', nombre: 'Por posición', color: '#c4b5fd', bajada: 'Qué hace cada puesto' },
   { id: '1321', nombre: '1-3-2-1', color: '#f9a8d4', bajada: 'El otro sistema: tres atrás, dos medios y un delantero' },
 ];
+
+export const PUESTOS: { id: Puesto; nombre: string }[] = [
+  { id: 'arquero', nombre: 'Arquero' },
+  { id: 'defensa', nombre: 'Defensa central' },
+  { id: 'lateral', nombre: 'Lateral' },
+  { id: 'medio', nombre: 'Medio centro' },
+  { id: 'banda', nombre: 'Volante o extremo' },
+  { id: 'delantero', nombre: 'Delantero' },
+];
+
+/** Puesto táctico que corresponde a la posición escrita en la ficha del jugador. */
+export function puestoDe(posicion: string | null | undefined): Puesto | null {
+  const p = (posicion ?? '').toLowerCase();
+  if (!p) return null;
+  if (p.includes('arquer') || p.includes('porter')) return 'arquero';
+  if (p.includes('lateral')) return 'lateral';
+  if (p.includes('defens') && !p.includes('medio')) return 'defensa';
+  if (p.includes('volante') || p.includes('extremo')) return 'banda';
+  if (p.includes('delanter')) return 'delantero';
+  if (p.includes('medio') || p.includes('enganche')) return 'medio';
+  return null;
+}
+
+/** Lecciones que más le sirven a un puesto: primero las propias del puesto, después las de equipo. */
+export function leccionesPara(puesto: Puesto): Leccion[] {
+  const utiles = LECCIONES.filter((l) => l.puestos?.includes(puesto));
+  // 0: escrita para ese puesto; 1: de otro puesto pero también le sirve; 2: de equipo.
+  const orden = (l: Leccion) => (l.nivel !== 'posicion' ? 2 : l.puestos?.[0] === puesto ? 0 : 1);
+  return [0, 1, 2].flatMap((grupo) => utiles.filter((l) => orden(l) === grupo));
+}
 
 export const BIBLIOGRAFIA: Record<string, { cita: string; aporta: string; url: string }> = {
   wanceulen: {
@@ -140,6 +185,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'amplitud',
     nivel: 'basico',
+    puestos: ['banda', 'delantero'],
     titulo: 'Amplitud y profundidad',
     resumen: 'Con balón, cancha grande; sin balón, cancha chica.',
     inicio: { AR: [50, 93], DI: [40, 80], DD: [60, 80], VI: [30, 68], MC: [50, 70], VD: [70, 68], DC: [50, 56] },
@@ -157,6 +203,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'apoyos',
     nivel: 'basico',
+    puestos: ['medio'],
     titulo: 'Pasar y moverse',
     resumen: 'El que tiene el balón necesita tres opciones de pase.',
     inicio: { ...BASE, VI: [12, 56], VD: [88, 56], r4: [18, 46], r5: [50, 52], r6: [82, 46] },
@@ -173,6 +220,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'pared',
     nivel: 'basico',
+    puestos: ['banda', 'delantero'],
     titulo: 'La pared',
     resumen: 'Dos pases para eliminar a un rival.',
     inicio: { ...BASE, VD: [82, 56], DC: [60, 38], MC: [54, 62], r1: [50, 5], r2: [78, 46], r3: [56, 32] },
@@ -190,6 +238,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'bascular',
     nivel: 'basico',
+    puestos: ['defensa', 'lateral', 'medio', 'banda'],
     titulo: 'Defender juntos: bascular',
     resumen: 'El bloque compacto se desliza hacia el lado del balón.',
     inicio: {
@@ -218,6 +267,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'cobertura',
     nivel: 'basico',
+    puestos: ['defensa', 'lateral', 'medio'],
     titulo: 'Presión, cobertura y permuta',
     resumen: 'Uno sale, otro cubre, y si lo pasan se cambian los puestos.',
     inicio: { AR: [48, 93], DI: [32, 76], DD: [56, 78], VI: [24, 62], MC: [44, 64], VD: [70, 62], DC: [50, 48], r4: [20, 50], r7: [48, 70] },
@@ -238,6 +288,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'salida',
     nivel: 'intermedio',
+    puestos: ['arquero', 'defensa', 'lateral', 'medio'],
     titulo: 'Salida de balón',
     resumen: 'Salir jugando desde el arquero con superioridad.',
     inicio: {
@@ -259,6 +310,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'tercer-hombre',
     nivel: 'intermedio',
+    puestos: ['medio', 'delantero'],
     titulo: 'El tercer hombre',
     resumen: 'Usar a un compañero para llegar al que está marcado.',
     inicio: {
@@ -279,6 +331,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'cambio-orientacion',
     nivel: 'intermedio',
+    puestos: ['medio', 'banda'],
     titulo: 'Cambio de orientación',
     resumen: 'Atacar por el lado donde hay menos rivales.',
     inicio: {
@@ -299,6 +352,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'doblar',
     nivel: 'intermedio',
+    puestos: ['banda', 'lateral'],
     titulo: 'Dos contra uno por banda',
     resumen: 'El defensa dobla por fuera para crear superioridad.',
     inicio: {
@@ -320,6 +374,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'relevos',
     nivel: 'intermedio',
+    puestos: ['defensa', 'lateral', 'medio'],
     titulo: 'Relevos y vigilancias',
     resumen: 'Si uno sube, otro ocupa su lugar.',
     inicio: {
@@ -341,6 +396,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'tras-perdida',
     nivel: 'intermedio',
+    puestos: ['medio', 'delantero', 'banda'],
     titulo: 'Tras la pérdida: 5 segundos',
     resumen: 'Presionar de inmediato o replegar todos juntos.',
     inicio: {
@@ -366,6 +422,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'presion-alta',
     nivel: 'avanzado',
+    puestos: ['delantero', 'banda', 'medio'],
     titulo: 'Presión alta al saque de arco',
     resumen: 'Dejar un pase libre a propósito y saltar todos a la vez.',
     inicio: {
@@ -387,6 +444,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'rotaciones',
     nivel: 'avanzado',
+    puestos: ['banda', 'delantero'],
     titulo: 'Rotaciones: uno sale, otro entra',
     resumen: 'El delantero arrastra a su marca y un volante ataca el hueco.',
     inicio: {
@@ -407,6 +465,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'atraer',
     nivel: 'avanzado',
+    puestos: ['defensa'],
     titulo: 'Atraer para liberar',
     resumen: 'Juntar rivales por dentro para salir por fuera.',
     inicio: {
@@ -427,6 +486,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'contraataque',
     nivel: 'avanzado',
+    puestos: ['delantero', 'banda'],
     titulo: 'Contraataque',
     resumen: 'Robar y llegar al arco en pocos pases.',
     inicio: {
@@ -448,6 +508,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'inferioridad',
     nivel: 'avanzado',
+    puestos: ['arquero', 'defensa', 'lateral'],
     titulo: 'Defender con uno menos',
     resumen: 'Temporizar hasta que lleguen los compañeros.',
     inicio: {
@@ -468,6 +529,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'corner',
     nivel: 'avanzado',
+    puestos: ['delantero', 'defensa'],
     titulo: 'Córner a favor',
     resumen: 'Cada uno con su zona y un movimiento para soltarse.',
     inicio: {
@@ -490,6 +552,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'pos-arquero',
     nivel: 'posicion',
+    puestos: ['arquero'],
     titulo: 'Arquero',
     resumen: 'El primero que ataca y el último que defiende.',
     inicio: { ...BASE, r4: [14, 34], r7: [50, 48] },
@@ -520,6 +583,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'pos-defensas',
     nivel: 'posicion',
+    puestos: ['defensa', 'lateral'],
     titulo: 'Defensas',
     resumen: 'Trabajan en pareja: uno sale y el otro cubre.',
     inicio: { ...BASE, DI: [40, 74], DD: [60, 74], r5: [50, 46], r7: [44, 65] },
@@ -540,6 +604,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'pos-bandas',
     nivel: 'posicion',
+    puestos: ['banda'],
     titulo: 'Volantes de banda',
     resumen: 'Extremos al atacar, laterales al defender.',
     inicio: { ...BASE, r4: [18, 46], r6: [80, 48] },
@@ -562,6 +627,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'pos-medio',
     nivel: 'posicion',
+    puestos: ['medio'],
     titulo: 'Medio centro',
     resumen: 'El que ordena: siempre ofrecido y siempre equilibrando.',
     inicio: { ...BASE, r5: [50, 50], r6: [80, 48] },
@@ -579,6 +645,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: 'pos-delantero',
     nivel: 'posicion',
+    puestos: ['delantero'],
     titulo: 'Delantero',
     resumen: 'Tus movimientos abren espacios para todos.',
     inicio: { ...BASE, DC: [50, 30], r1: [50, 5], r2: [40, 24], r3: [60, 24] },
@@ -592,6 +659,223 @@ export const LECCIONES: Leccion[] = [
     ],
     claves: ['Alternar apoyo y ruptura: si siempre haces lo mismo, te leen.', 'De espaldas, juega fácil; de frente, encara.'],
     fuentes: ['wanceulen', 'futsat'],
+  },
+  {
+    id: 'arq-mano-a-mano',
+    nivel: 'posicion',
+    puestos: ['arquero'],
+    titulo: 'Arquero: el mano a mano',
+    resumen: 'Achicar, frenar y aguantar parado.',
+    inicio: { AR: [50, 93], DI: [34, 74], DD: [64, 72], r5: [50, 40], r7: [56, 56] },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Pase a la espalda de los defensas: el delantero rival se va solo contra ti.', balon: 'r7', mueve: { r7: [54, 70], DI: [40, 76], DD: [62, 74] }, resalta: ['r7'] },
+      { texto: 'No esperes en la línea. Sal a achicar: cada paso que avanzas le tapa más arco.', mueve: { AR: [51, 84], r7: [53, 74] }, resalta: ['AR'] },
+      { texto: 'Frena cuando él va a patear: quieto, en puntas de pie, brazos abiertos y el cuerpo grande.', resalta: ['AR'] },
+      { texto: 'No te tires primero. Aguanta parado y oblígalo a decidir: el que duda es él.', mueve: { r7: [47, 76], AR: [49, 84] } },
+      { texto: 'Así los defensas alcanzan a volver y entre todos cierran el tiro.', mueve: { DI: [39, 81], DD: [58, 82] }, resalta: ['DI', 'DD'] },
+    ],
+    claves: ['Achicar rápido y frenar antes del remate.', 'Parado y grande: el arquero que se tira primero, pierde.'],
+    fuentes: ['coachingmanual', 'entrenador'],
+  },
+  {
+    id: 'arq-saque',
+    nivel: 'posicion',
+    puestos: ['arquero'],
+    titulo: 'Arquero: el saque rápido',
+    resumen: 'Mirar, sacar al libre y volver a ofrecerse.',
+    inicio: { ...BASE, r4: [20, 50], r6: [80, 50], r7: [50, 72] },
+    balon: 'AR',
+    pasos: [
+      { texto: 'Atrapaste el balón. Lo primero no es patear: es mirar. ¿Quién está libre?', resalta: ['AR'] },
+      { texto: 'El rival está desordenado: saque rápido con la mano al volante que se abre. Rasante, al pie y hacia adelante.', mueve: { VD: [93, 50] }, balon: 'VD' },
+      { texto: 'Después del saque no te quedas en el arco: sales al borde del área para ser el pase de vuelta.', mueve: { AR: [50, 84], DD: [78, 80], DI: [22, 80] }, lineas: [['AR', 'DD'], ['AR', 'DI']] },
+      { texto: 'Si lo presionan, te la devuelven. Recibe perfilado hacia el lado libre, nunca de frente a tu arco.', balon: 'AR', mueve: { r6: [86, 56], r7: [62, 76] } },
+      { texto: 'Y sales por el otro lado, donde no hay rivales. Con el arquero jugando somos uno más que ellos.', balon: 'DI' },
+    ],
+    claves: ['Mirar antes de sacar: rápido si están desordenados, corto si están armados.', 'Después de sacar, ofrécete: no vuelvas a esconderte en el arco.'],
+    fuentes: ['coachingmanual', 'ussoccer'],
+  },
+  {
+    id: 'def-uno-contra-uno',
+    nivel: 'posicion',
+    puestos: ['defensa', 'lateral'],
+    titulo: 'Defensa: el uno contra uno',
+    resumen: 'Aguantar, perfilarse y llevarlo hacia afuera.',
+    inicio: { AR: [50, 93], DI: [38, 76], DD: [62, 76], MC: [52, 62], r7: [40, 56] },
+    balon: 'r7',
+    pasos: [
+      { texto: 'El delantero rival te encara con el balón. La regla número uno: no te tires.', resalta: ['DI'] },
+      { texto: 'Acércate rápido y frena a un metro y medio. Si llegas pasado, te elimina con un toque.', mueve: { DI: [39, 66], r7: [40, 58] } },
+      { texto: 'Ponte de lado, con un pie adelante, y enséñale la banda: lejos del arco y hacia su pierna mala.', mueve: { r7: [32, 62], DI: [35, 70] }, zonas: [[0, 50, 26, 40]] },
+      { texto: 'Retrocede con él sin cruzar los pies. Estás ganando tiempo para que vuelvan tus compañeros.', mueve: { r7: [24, 69], DI: [30, 78], DD: [50, 78], MC: [42, 70] } },
+      { texto: 'Recién cuando adelanta mucho el balón o llega la ayuda, metes el pie. Quite seguro y a jugar.', balon: 'DI', resalta: ['DI'] },
+    ],
+    claves: ['Aguantar es defender: el apurado es el delantero.', 'Siempre entre el rival y el arco, llevándolo hacia afuera.'],
+    fuentes: ['futsat', 'entrenador'],
+  },
+  {
+    id: 'def-anticipo',
+    nivel: 'posicion',
+    puestos: ['defensa'],
+    titulo: 'Defensa: marcar al nueve',
+    resumen: 'Cuándo aguantar detrás y cuándo anticipar.',
+    inicio: { AR: [50, 93], DI: [42, 74], DD: [60, 76], MC: [62, 56], r5: [50, 46], r7: [44, 68] },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Marcas al delantero rival. Nunca pegado a su espalda: de lado, viendo al mismo tiempo el balón y a él.', resalta: ['DI'] },
+      { texto: 'El pase viene fuerte y a su pie: no salgas. Aguanta detrás y no lo dejes girar.', balon: 'r7', mueve: { r7: [45, 66], DI: [44, 72] } },
+      { texto: 'Lo obligas a devolver. Mientras el balón viaja, das un paso adelante: la línea sube con cada pase atrás.', balon: 'r5', mueve: { DI: [43, 70], DD: [60, 72], r7: [45, 64] } },
+      { texto: 'Ahora el pase viene flojo. Esa es la tuya: anticipa por delante y roba antes de que controle.', balon: 'DI', mueve: { DI: [51, 58] }, resalta: ['DI'] },
+      { texto: 'Tu compañero ya estaba un paso atrás por si fallabas. Uno anticipa, el otro cubre.', mueve: { DD: [54, 72] }, resalta: ['DD'], lineas: [['DI', 'DD']] },
+    ],
+    claves: ['Pase fuerte al pie: aguanto. Pase flojo o largo: anticipo.', 'Ver siempre balón y marca; nunca solo uno de los dos.'],
+    fuentes: ['futsat', 'wanceulen'],
+  },
+  {
+    id: 'lat-segundo-palo',
+    nivel: 'posicion',
+    puestos: ['lateral', 'defensa', 'banda'],
+    titulo: 'Lateral: cerrar el segundo palo',
+    resumen: 'Qué hacer cuando el balón está en la otra banda.',
+    inicio: { AR: [50, 93], LI: [24, 74], CT: [48, 80], LD: [76, 74], MI: [40, 62], r4: [10, 52], r6: [86, 56], r7: [54, 72] },
+    balon: 'r4',
+    pasos: [
+      { texto: 'El balón está en la otra banda. Tú eres el lateral del lado lejano: ¿qué haces?', resalta: ['LD'] },
+      { texto: 'No te quedas con tu marca en la raya. Cierras hacia adentro, hasta la altura del segundo palo.', mueve: { LD: [62, 79] }, zonas: [[54, 70, 22, 22]] },
+      { texto: 'Cuerpo abierto: tienes que ver el balón y al rival que entra por tu espalda. Si solo miras el balón, te ganan.', mueve: { r6: [80, 64] }, lineas: [['LD', 'r6'], ['LD', 'r4']] },
+      { texto: 'Viene el centro al segundo palo. Como ya estabas adentro, llegas primero y despejas hacia afuera.', balon: 'LD', mueve: { r4: [9, 62], LI: [15, 68], r6: [72, 76], LD: [62, 81] } },
+      { texto: 'Regla: si tu compañero de la otra banda sale, tú cierras. Lateral que se queda abierto, gol en el segundo palo.' },
+    ],
+    claves: ['Balón lejos: cierro hacia el arco. Balón cerca: salgo a mi marca.', 'Perfil abierto para ver balón y rival.'],
+    fuentes: ['wanceulen', 'futsat'],
+  },
+  {
+    id: 'lat-cuando-subir',
+    nivel: 'posicion',
+    puestos: ['lateral'],
+    titulo: 'Lateral: cuándo subir y cuándo no',
+    resumen: 'Tres señales para decidir sin dejar un hueco atrás.',
+    inicio: { AR: [50, 93], LI: [22, 74], CT: [50, 80], LD: [78, 74], MI: [38, 58], MD: [60, 54], DC: [50, 32], r4: [16, 52], r6: [84, 58] },
+    balon: 'MD',
+    pasos: [
+      { texto: 'Lateral: la pregunta de todo el partido es ¿subo o me quedo? Hay tres señales.', resalta: ['LD'] },
+      { texto: 'Uno: el balón está en tu lado y tu compañero lo tiene de frente, sin presión.', mueve: { MD: [64, 52] }, resalta: ['MD'] },
+      { texto: 'Dos: hay espacio libre delante de ti. Tres: el central y el otro lateral se quedan. Si se cumplen las tres, anda.', mueve: { r6: [76, 57] }, resalta: ['LI', 'CT'], zonas: [[78, 24, 22, 34]] },
+      { texto: 'Sube pasando por fuera, a toda velocidad, y pide el balón adelante, no al pie.', mueve: { LD: [92, 40] }, balon: 'LD' },
+      { texto: 'Terminó la jugada: vuelves rápido y por dentro, que es el camino más corto a tu puesto.', balon: [56, 3], mueve: { LD: [80, 66] } },
+      { texto: 'Si falta una señal, te quedas y das el pase de apoyo por atrás. Quedarse también es jugar bien.' },
+    ],
+    claves: ['Balón de frente, espacio adelante y cobertura atrás: subo.', 'Lateral que sube, lateral que vuelve.'],
+    fuentes: ['wanceulen', 'entrenador'],
+  },
+  {
+    id: 'mc-lineas-pase',
+    nivel: 'posicion',
+    puestos: ['medio'],
+    titulo: 'Medio centro: tapar líneas de pase',
+    resumen: 'Defender sin correr detrás del balón.',
+    inicio: { AR: [50, 93], DI: [34, 78], DD: [66, 78], MC: [50, 62], DC: [50, 36], r5: [40, 48], r6: [80, 54], r7: [56, 70] },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Sin balón, el medio centro no persigue la pelota. Su trabajo es tapar el pase al delantero rival.', resalta: ['MC'], lineas: [['r5', 'r7']] },
+      { texto: 'Te paras en la línea entre el balón y el nueve. Si no lo pueden encontrar, tienen que jugar por fuera.', mueve: { MC: [48, 60] }, lineas: [['r5', 'r7']] },
+      { texto: 'El balón se mueve y tú te mueves con él, siempre tapando esa línea. Son pasos cortos, no carreras.', balon: 'r6', mueve: { MC: [66, 62] }, lineas: [['r6', 'r7']] },
+      { texto: 'Si igual le llega, no estás solo: tú aprietas por delante y el defensa por detrás.', balon: 'r7', mueve: { MC: [58, 63], DD: [60, 77] }, resalta: ['MC', 'DD'] },
+      { texto: 'Robamos. Y como estabas en el centro, quedas perfilado para dar el primer pase del contraataque.', balon: 'MC', lineas: [['MC', 'DC']] },
+    ],
+    claves: ['Sin balón miro dos cosas: la pelota y al nueve rival.', 'Tapar un pase vale tanto como hacer un quite.'],
+    fuentes: ['futsat', 'arda'],
+  },
+  {
+    id: 'mc-girar',
+    nivel: 'posicion',
+    puestos: ['medio'],
+    titulo: 'Medio: girar o jugar de cara',
+    resumen: 'Mirar antes de recibir decide la jugada.',
+    inicio: { AR: [50, 93], DI: [30, 78], DD: [70, 78], MC: [50, 64], VI: [14, 54], VD: [86, 54], DC: [50, 34], r5: [50, 50] },
+    balon: 'DI',
+    pasos: [
+      { texto: 'Vas a recibir de espaldas al arco rival. Antes de que llegue el balón, mira por encima del hombro: ¿vienen o no?', mueve: { MC: [42, 66] }, resalta: ['MC'], lineas: [['DI', 'MC']] },
+      { texto: 'Caso uno: te vienen encima. No gires: juega de cara, a un toque.', balon: 'MC', mueve: { r5: [44, 60] } },
+      { texto: 'Devuelves a un defensa y te mueves al otro lado. El rival que te siguió dejó un hueco a su espalda.', balon: 'DD', mueve: { MC: [56, 60] } },
+      { texto: 'Caso dos: ahora nadie te aprieta. Recibe con la pierna lejana y gira en el mismo control.', balon: 'MC', mueve: { r5: [48, 54] } },
+      { texto: 'De frente ves todo: pase al delantero entre líneas o a la banda libre. Un medio que gira hace avanzar a todo el equipo.', balon: 'DC', mueve: { DC: [54, 40] }, lineas: [['MC', 'VD']] },
+    ],
+    claves: ['Mirar antes de recibir decide todo.', 'Con presión, de cara; sin presión, giro.'],
+    fuentes: ['arda', 'futsat'],
+  },
+  {
+    id: 'ban-encarar',
+    nivel: 'posicion',
+    puestos: ['banda'],
+    titulo: 'Banda: encarar y centrar atrás',
+    resumen: 'El uno contra uno en la raya y el pase que más duele.',
+    inicio: { AR: [50, 93], MC: [50, 56], VI: [20, 44], VD: [86, 48], DC: [52, 26], r1: [50, 5], r2: [48, 18], r3: [84, 34] },
+    balon: 'VD',
+    pasos: [
+      { texto: 'Recibes abierto, pegado a la raya, con tu marcador de frente. Tienes el uno contra uno.', resalta: ['VD'] },
+      { texto: 'Encara: conduce hacia él a velocidad. Si te quedas parado, él gana tiempo y llega la ayuda.', mueve: { VD: [86, 42] } },
+      { texto: 'Amaga hacia adentro y sal por fuera con un toque largo. El cambio de ritmo vale más que diez bicicletas.', mueve: { VD: [91, 28], r3: [82, 32] } },
+      { texto: 'Llegas al fondo. Levanta la cabeza antes de centrar: el delantero va al primer palo y el otro volante al segundo.', mueve: { VD: [90, 14], DC: [57, 10], VI: [38, 14], r2: [48, 13], r3: [86, 23] } },
+      { texto: 'Pase atrás, rasante, al punto penal: es el más difícil de defender. Llega el medio centro de frente.', balon: 'MC', mueve: { MC: [50, 23] } },
+    ],
+    claves: ['Encarar con velocidad y decidir tarde.', 'Desde el fondo, pase atrás: no centro a la olla.'],
+    fuentes: ['wanceulen', 'entrenador'],
+  },
+  {
+    id: 'ban-lado-lejano',
+    nivel: 'posicion',
+    puestos: ['banda'],
+    titulo: 'Banda: balón al otro lado',
+    resumen: 'Primero abierto, después diagonal al segundo palo.',
+    inicio: { AR: [50, 93], DI: [32, 76], DD: [66, 76], MC: [46, 56], VI: [10, 44], VD: [88, 48], DC: [44, 28], r3: [80, 40] },
+    balon: 'VI',
+    pasos: [
+      { texto: 'El ataque va por la otra banda. Tú no eres espectador: eres el que termina la jugada.', resalta: ['VD'] },
+      { texto: 'Primero, ancho: abierto en tu raya. Estiras a la defensa y eres la salida si cambian de frente.', mueve: { VD: [93, 44] }, zonas: [[84, 30, 16, 30]] },
+      { texto: 'Cuando tu compañero llega al fondo, cierras en diagonal al segundo palo. Llegas corriendo, no esperando.', mueve: { VI: [10, 18], VD: [66, 16], DC: [44, 12], r3: [72, 24] } },
+      { texto: 'El centro pasa de largo y ahí estás tú, solo, para empujarla.', balon: 'VD', mueve: { VD: [62, 10] } },
+      { texto: 'Gol. Y si no llega el centro, vuelves cerrando por dentro, junto al medio centro: el lado lejano es el primero en replegar.', balon: [56, 2], mueve: { VD: [62, 54] }, lineas: [['VD', 'MC']] },
+    ],
+    claves: ['Balón lejos: primero abierto, después diagonal al segundo palo.', 'El gol del volante se hace en el palo lejano.'],
+    fuentes: ['wanceulen', 'ussoccer'],
+  },
+  {
+    id: 'del-area',
+    nivel: 'posicion',
+    puestos: ['delantero'],
+    titulo: 'Delantero: moverse en el área',
+    resumen: 'Alejarse para llegar: el desmarque antes del centro.',
+    inicio: { AR: [50, 93], MC: [50, 50], VI: [24, 34], VD: [88, 30], DC: [50, 24], r1: [50, 5], r2: [44, 17], r3: [58, 18] },
+    balon: 'VD',
+    pasos: [
+      { texto: 'El balón va por la banda y viene el centro. Si esperas parado en el área, el defensa te tiene controlado.', resalta: ['DC'] },
+      { texto: 'Primero aléjate: un par de pasos hacia el segundo palo, fuera de la vista de tu marcador.', mueve: { DC: [40, 25], VD: [90, 18] } },
+      { texto: 'Cuando el volante levanta la cabeza, pica al primer palo por delante del defensa. Ese cambio de dirección es el desmarque.', mueve: { DC: [57, 10], r3: [64, 17] } },
+      { texto: 'Llega el pase y defines de primera. En el área no hay tiempo para controlar.', balon: 'DC' },
+      { texto: 'Tu carrera además arrastra a los defensas: el segundo palo y el punto penal quedan libres para los que llegan.', mueve: { VI: [36, 13], MC: [50, 27], r2: [49, 16] }, zonas: [[28, 6, 14, 14], [43, 20, 14, 13]] },
+    ],
+    claves: ['Alejarse para llegar: nunca esperar el centro parado.', 'Primer palo por delante del defensa, y de primera.'],
+    fuentes: ['wanceulen', 'futsat'],
+  },
+  {
+    id: 'del-pivote',
+    nivel: 'posicion',
+    puestos: ['delantero'],
+    titulo: 'Delantero: aguantar y descargar',
+    resumen: 'Ser la salida del equipo cuando nos presionan.',
+    inicio: { AR: [50, 93], DD: [66, 76], MC: [50, 60], VI: [16, 50], VD: [84, 50], DC: [50, 34], r2: [50, 26], r5: [42, 46] },
+    balon: 'DD',
+    pasos: [
+      { texto: 'Nos presionan y el defensa no tiene pase corto. La salida eres tú: balón largo al delantero.', resalta: ['DC'], lineas: [['DD', 'DC']] },
+      { texto: 'Antes de que llegue, busca el contacto: apoya el cuerpo en el defensa y ponte de lado, con el balón en la pierna lejana.', balon: 'DC', mueve: { DC: [52, 38], r2: [51, 31] } },
+      { texto: 'No intentes girar con el defensa encima. Aguanta dos segundos: es lo que necesita el equipo para subir.', mueve: { VI: [18, 40], VD: [82, 40], MC: [50, 50] } },
+      { texto: 'Descarga de cara al que llega de frente y gira hacia el arco. Tocar y moverse también es para el nueve.', balon: 'MC', mueve: { DC: [60, 24], r2: [52, 30] } },
+      { texto: 'El medio centro abre a la banda y tú ya vas al área. De un pelotazo sacamos un ataque.', balon: 'VD', mueve: { VD: [86, 28], DC: [58, 14] } },
+    ],
+    claves: ['De espaldas: cuerpo, aguante y pase fácil.', 'Descargar y atacar el área: no quedarse mirando.'],
+    fuentes: ['wanceulen', 'entrenador'],
   },
   // ───────────────────────────── 1-3-2-1 ─────────────────────────────
   {
@@ -614,6 +898,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: '1321-salida',
     nivel: '1321',
+    puestos: ['arquero', 'defensa', 'lateral', 'medio'],
     titulo: 'Salir jugando con tres atrás',
     resumen: 'El arquero siempre tiene tres pases y uno queda libre.',
     inicio: { ...BASE_1321, r5: [36, 46], r6: [64, 46], r7: [50, 62] },
@@ -632,6 +917,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: '1321-laterales',
     nivel: '1321',
+    puestos: ['lateral'],
     titulo: 'Atacar con los laterales',
     resumen: 'Sin volantes de banda, el ancho llega desde atrás.',
     inicio: { AR: [50, 93], LI: [20, 70], CT: [50, 76], LD: [80, 70], MI: [40, 54], MD: [60, 52], DC: [50, 30], r3: [58, 24], r4: [84, 50] },
@@ -650,6 +936,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: '1321-medios',
     nivel: '1321',
+    puestos: ['medio'],
     titulo: 'Dos medios: uno va, otro queda',
     resumen: 'Escalonados, nunca en la misma línea.',
     inicio: { ...BASE_1321, MI: [40, 58], MD: [60, 58], r5: [42, 46], r6: [58, 46] },
@@ -668,6 +955,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: '1321-defensa',
     nivel: '1321',
+    puestos: ['defensa', 'lateral', 'medio'],
     titulo: 'Defender en bloque 3-2',
     resumen: 'Cinco jugadores cierran el centro; a la banda sale el lateral.',
     inicio: {
@@ -688,6 +976,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: '1321-presion',
     nivel: '1321',
+    puestos: ['delantero', 'lateral'],
     titulo: 'Presionar con tres arriba',
     resumen: 'Delantero y medios aprietan; el lateral salta a la banda.',
     inicio: {
@@ -709,6 +998,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: '1321-contra',
     nivel: '1321',
+    puestos: ['delantero'],
     titulo: 'Robar y salir al contraataque',
     resumen: 'Defender juntos y atacar en tres carriles.',
     inicio: {
@@ -730,6 +1020,7 @@ export const LECCIONES: Leccion[] = [
   {
     id: '1321-puestos',
     nivel: '1321',
+    puestos: ['arquero', 'defensa', 'lateral', 'medio', 'banda', 'delantero'],
     titulo: 'Cada puesto en el 1-3-2-1',
     resumen: 'Qué cambia para el central, los laterales, los medios y el 9.',
     inicio: { ...BASE_1321 },
