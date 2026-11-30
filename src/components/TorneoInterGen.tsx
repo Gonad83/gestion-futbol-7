@@ -6,11 +6,14 @@ import { copiarTexto } from '../lib/copiarTexto';
 import ConvocatoriaInterGen from './ConvocatoriaInterGen';
 import FormacionInterGen from './FormacionInterGen';
 import GolesInterGen from './GolesInterGen';
+import FichaEquipoInterGen from './FichaEquipoInterGen';
+import Escudo from './EscudoInterGen';
+import { fichaDeEquipo } from '../lib/fichaEquipoInterGen';
 import { resumenGoles, tablaGoleadores, totalDe, type GolesPartido } from '../lib/goleadoresInterGen';
 import { contarConvocatoria, textoConvocatorias, type Convocado, type EstadoConvocatoria } from '../lib/convocatoria';
 import { PREFIJO_INVITADO, type FormacionGuardada, type Inscrito } from '../lib/formacionInterGen';
 import {
-  ESCUDOS, NOSOTROS, PROGRAMAS, calcularTorneo, cuantoFalta, ganadorDe, inicioDe,
+  NOSOTROS, PROGRAMAS, calcularTorneo, cuantoFalta, ganadorDe, inicioDe,
   type Cruce, type FilaTabla, type Partido, type Resultado,
 } from '../lib/programaInterGen';
 
@@ -48,6 +51,8 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
   const [goles, setGoles] = useState<Map<string, GolesPartido>>(new Map());
   const [golesAbiertos, setGolesAbiertos] = useState<string | null>(null);
   const cerrarGoles = useCallback(() => setGolesAbiertos(null), []);
+  const [fichaAbierta, setFichaAbierta] = useState<string | null>(null);
+  const cerrarFicha = useCallback(() => setFichaAbierta(null), []);
   const edicionId = convocatoria?.edicionId;
   // La cuenta regresiva del próximo partido se refresca sola cada minuto.
   const [ahora, setAhora] = useState(() => new Date());
@@ -282,6 +287,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
 
   const goleadores = convocatoria ? tablaGoleadores(convocatoria.plantel, goles) : [];
   const conGoles = nuestros.find(n => n.partido.codigo === golesAbiertos);
+  const ficha = fichaAbierta ? fichaDeEquipo(programa, torneo, resultados, fichaAbierta) : null;
 
   // El próximo es el primero nuestro sin resultado.
   const proximo = nuestros.find(n => !n.resultado);
@@ -306,7 +312,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
         titulo={`${codigo.startsWith('F') ? 'Final' : codigo} · ${c.cuando}`}
         equipos={equipos(c.partido)} resultado={resultados.get(codigo)} puedeEditar={puedeEditar}
         editando={editando === `copa:${codigo}`} onEditar={abrir => setEditando(abrir ? `copa:${codigo}` : null)}
-        onGuardar={guardar} onBorrar={() => borrar(codigo)} />
+        onGuardar={guardar} onBorrar={() => borrar(codigo)} onEquipo={setFichaAbierta} />
     );
   };
   const campeon = (codigo: string) => ganadorDe(torneo.cruces[codigo], resultados.get(codigo));
@@ -328,7 +334,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
             </span>
           </div>
           <div className="max-w-md mx-auto">
-            <Duelo equipos={proximo.equipos} color={VERDE} grande />
+            <Duelo equipos={proximo.equipos} color={VERDE} grande onEquipo={setFichaAbierta} />
             <p className="font-headline font-bold text-white text-center text-lg mt-5">
               {proximo.dia.split(' de ')[0]} · {proximo.hora.split('–')[0]} hrs
             </p>
@@ -392,7 +398,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
                   </span>
                 )}
               </div>
-              <Duelo equipos={n.equipos} resultado={n.resultado} ganador={n.ganador} color={VERDE} grande
+              <Duelo equipos={n.equipos} resultado={n.resultado} ganador={n.ganador} color={VERDE} grande onEquipo={setFichaAbierta}
                 penales={!!n.resultado && !!n.partido.copa && n.resultado.home_goals === n.resultado.away_goals && !!n.resultado.penalty_winner} />
               <p className="text-[11px] text-white/50 mt-4 flex items-center justify-center gap-1">
                 <MapPin size={11} /> Cancha {n.cancha} · {n.partido.codigo.startsWith('F') ? n.partido.texto : n.partido.codigo}
@@ -452,8 +458,8 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
             <Users size={18} className="text-soccer-green" /> Grupos
           </h2>
           <p className="text-[11px] text-white/60">
-            {torneo.gruposCompletos
-              ? 'Fase de grupos cerrada'
+            Toca un equipo para ver su ficha · {torneo.gruposCompletos
+              ? 'fase de grupos cerrada'
               : `${torneo.jugadosGrupos} de ${torneo.totalGrupos} partidos con resultado`}
           </p>
         </div>
@@ -484,7 +490,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
                     </tr>
                   </thead>
                   <tbody>
-                    {tabla.filas.map((f, i) => <FilaGrupo key={f.equipo} f={f} i={i} copa={enOro.has(f.equipo) ? 'oro' : enPlata.has(f.equipo) ? 'plata' : null} />)}
+                    {tabla.filas.map((f, i) => <FilaGrupo key={f.equipo} f={f} i={i} copa={enOro.has(f.equipo) ? 'oro' : enPlata.has(f.equipo) ? 'plata' : null} onAbrir={() => setFichaAbierta(f.equipo)} />)}
                   </tbody>
                 </table>
               </div>
@@ -567,7 +573,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
                           <CeldaPartido key={p.codigo} partido={p} cancha={cancha} equipos={equipos(p)}
                             resultado={resultados.get(p.codigo)} puedeEditar={puedeEditar}
                             editando={editando === `cal:${p.codigo}`} onEditar={abrir => setEditando(abrir ? `cal:${p.codigo}` : null)}
-                            onGuardar={guardar} onBorrar={() => borrar(p.codigo)} />
+                            onGuardar={guardar} onBorrar={() => borrar(p.codigo)} onEquipo={setFichaAbierta} />
                         ))}
                       </div>
                     </div>
@@ -599,6 +605,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           onCambiar={(id, n) => anotarGoles(conGoles.partido.codigo, id, n)}
           onCerrar={cerrarGoles} />
       )}
+      {ficha && <FichaEquipoInterGen ficha={ficha} onCerrar={cerrarFicha} />}
       {convocatoria && conFormacion && (
         <FormacionInterGen
           key={conFormacion.partido.codigo}
@@ -624,12 +631,12 @@ const SIN_GOLES: GolesPartido = new Map();
 /** Fila de intergen_callups: de un jugador de la plantilla o de un invitado. */
 type FilaConvocado = Omit<Convocado, 'player_id'> & { player_id: string | null; participant_id: string | null };
 
-function FilaGrupo({ f, i, copa }: { f: FilaTabla; i: number; copa: 'oro' | 'plata' | null }) {
+function FilaGrupo({ f, i, copa, onAbrir }: { f: FilaTabla; i: number; copa: 'oro' | 'plata' | null; onAbrir: () => void }) {
   const yo = f.equipo === NOSOTROS;
   return (
     <tr style={yo ? { background: 'rgba(68,243,169,0.12)' } : i % 2 === 0 ? { background: '#1c2026' } : undefined}>
       <td className="pl-4 py-2.5">
-        <div className="flex items-center gap-2 min-w-0">
+        <button onClick={onAbrir} aria-label={`Ver la ficha de ${f.equipo}`} className="w-full flex items-center gap-2 min-w-0 text-left">
           <span className="w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black shrink-0"
             style={i < 2 ? { background: 'rgba(255,208,139,0.18)', color: ORO }
               : i === 3 ? { background: 'rgba(154,203,255,0.18)', color: PLATA }
@@ -644,7 +651,7 @@ function FilaGrupo({ f, i, copa }: { f: FilaTabla; i: number; copa: 'oro' | 'pla
               {copa && <span className="font-bold" style={{ color: copa === 'oro' ? ORO : PLATA }}> · Copa {copa === 'oro' ? 'Oro' : 'Plata'}</span>}
             </p>
           </div>
-        </div>
+        </button>
       </td>
       <td className="px-1.5 text-center text-white/70 tabular-nums">{f.pj}</td>
       <td className="px-1.5 text-center text-white/70 tabular-nums whitespace-nowrap">{f.gf}:{f.gc}</td>
@@ -708,45 +715,28 @@ function Leyenda({ color, texto }: { color: string; texto: string }) {
   );
 }
 
-/** Escudo con las iniciales del equipo. */
-function Escudo({ equipo, size }: { equipo?: string; size: number }) {
-  const palabras = (equipo ?? '').replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean);
-  const iniciales = !equipo ? '?' : (palabras.length > 1 ? palabras[0][0] + palabras[1][0] : palabras[0].slice(0, 2)).toUpperCase();
-  const yo = equipo === NOSOTROS;
-  const logo = equipo ? ESCUDOS[equipo] : undefined;
-  if (logo) {
-    return (
-      <img src={logo} alt="" aria-hidden loading="lazy" width={size} height={size}
-        className="rounded-full object-cover shrink-0" style={{ width: size, height: size, background: '#0a0e14' }} />
-    );
-  }
-  return (
-    <span aria-hidden className="rounded-full flex items-center justify-center font-headline font-black shrink-0"
-      style={{
-        width: size, height: size, fontSize: size * 0.36,
-        background: yo ? 'linear-gradient(135deg, #44f3a9, #00d68f)' : equipo ? '#262a31' : 'rgba(255,255,255,0.05)',
-        color: yo ? '#003822' : equipo ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.35)',
-        boxShadow: yo ? '0 0 16px rgba(68,243,169,0.35)' : undefined,
-      }}>
-      {iniciales}
-    </span>
-  );
-}
-
 /** Los dos equipos frente a frente: "VS" antes de jugarse, el marcador después. */
-function Duelo({ equipos, pendiente, resultado, ganador, penales, color, grande }: {
+function Duelo({ equipos, pendiente, resultado, ganador, penales, color, grande, onEquipo }: {
   equipos: Cruce; pendiente?: [string, string]; resultado?: Resultado; ganador?: string;
   penales?: boolean; color?: string; grande?: boolean;
+  /** Al tocar un equipo ya definido se abre su ficha. */
+  onEquipo?: (equipo: string) => void;
 }) {
-  const lado = (equipo: string | undefined, i: 0 | 1) => (
-    <div className={`flex flex-col items-center gap-1.5 min-w-0 text-center ${ganador && ganador !== equipo ? 'opacity-55' : ''}`}>
-      <Escudo equipo={equipo} size={grande ? 46 : 32} />
-      <span className={`w-full leading-tight break-words ${grande ? 'text-sm' : 'text-xs'} ${
-        equipo === NOSOTROS ? 'font-bold text-soccer-green' : equipo ? 'font-semibold text-white' : 'text-white/50'}`}>
-        {equipo ?? pendiente?.[i] ?? 'Por definir'}
-      </span>
-    </div>
-  );
+  const lado = (equipo: string | undefined, i: 0 | 1) => {
+    const clases = `flex flex-col items-center gap-1.5 min-w-0 text-center ${ganador && ganador !== equipo ? 'opacity-55' : ''}`;
+    const contenido = (
+      <>
+        <Escudo equipo={equipo} size={grande ? 46 : 32} />
+        <span className={`w-full leading-tight break-words ${grande ? 'text-sm' : 'text-xs'} ${
+          equipo === NOSOTROS ? 'font-bold text-soccer-green' : equipo ? 'font-semibold text-white' : 'text-white/50'}`}>
+          {equipo ?? pendiente?.[i] ?? 'Por definir'}
+        </span>
+      </>
+    );
+    return equipo && onEquipo
+      ? <button onClick={() => onEquipo(equipo)} aria-label={`Ver la ficha de ${equipo}`} className={`${clases} active:scale-95 transition-transform`}>{contenido}</button>
+      : <div className={clases}>{contenido}</div>;
+  };
   return (
     <div className="grid items-center gap-2" style={{ gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)' }}>
       {lado(equipos.local, 0)}
@@ -768,9 +758,10 @@ function Duelo({ equipos, pendiente, resultado, ganador, penales, color, grande 
   );
 }
 
-function CeldaPartido({ partido, cancha, titulo, equipos, resultado, puedeEditar, editando, onEditar, onGuardar, onBorrar }: {
+function CeldaPartido({ partido, cancha, titulo, equipos, resultado, puedeEditar, editando, onEditar, onGuardar, onBorrar, onEquipo }: {
   partido: Partido; cancha: number; titulo?: string; equipos: Cruce; resultado?: Resultado; puedeEditar: boolean;
   editando: boolean; onEditar: (abrir: boolean) => void; onGuardar: (r: Resultado) => Promise<void>; onBorrar: () => void;
+  onEquipo: (equipo: string) => void;
 }) {
   const definido = !!equipos.local && !!equipos.visita;
   const nuestro = equipos.local === NOSOTROS || equipos.visita === NOSOTROS;
@@ -815,7 +806,7 @@ function CeldaPartido({ partido, cancha, titulo, equipos, resultado, puedeEditar
       ) : (
         <div className="pt-1.5 pb-1">
           <Duelo equipos={equipos} pendiente={partido.pendiente} resultado={resultado} ganador={ganador} penales={penales}
-            color={color ?? undefined} />
+            color={color ?? undefined} onEquipo={onEquipo} />
         </div>
       )}
     </div>
