@@ -8,6 +8,8 @@ import FormacionInterGen from './FormacionInterGen';
 import GolesInterGen from './GolesInterGen';
 import FichaEquipoInterGen from './FichaEquipoInterGen';
 import Escudo from './EscudoInterGen';
+import CaminoOroInterGen from './CaminoOroInterGen';
+import { caminoACopaOro } from '../lib/caminoCopaOro';
 import { fichaDeEquipo } from '../lib/fichaEquipoInterGen';
 import { resumenGoles, tablaGoleadores, totalDe, type GolesPartido } from '../lib/goleadoresInterGen';
 import { contarConvocatoria, textoConvocatorias, type Convocado, type EstadoConvocatoria } from '../lib/convocatoria';
@@ -160,6 +162,7 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
   }, [teamId, year]);
 
   const torneo = useMemo(() => (programa ? calcularTorneo(programa, resultados) : null), [programa, resultados]);
+  const camino = useMemo(() => (programa ? caminoACopaOro(programa, resultados) : null), [programa, resultados]);
   if (!programa || !torneo) return null;
 
   /** Equipos de un partido: los de grupo vienen del programa; los de copa, de los cruces. */
@@ -421,6 +424,8 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
           <p className="text-xs text-white/50 mt-3">El sábado en la tarde se juegan las copas: el rival depende de cómo terminemos el grupo.</p>
         )}
       </section>
+
+      {camino && <CaminoOroInterGen camino={camino} />}
 
       {/* Goleadores del equipo */}
       {goleadores.length > 0 && (
