@@ -59,7 +59,7 @@ if (a === '--pendientes') {
     console.log(textoDe(leccion));
   } else {
     if (!b) throw new Error('Falta el archivo de audio');
-    const registro = ffmpeg(['-i', b, '-af', 'silencedetect=noise=-38dB:d=1.2', '-f', 'null', '-']);
+    const registro = ffmpeg(['-i', b, '-af', 'silencedetect=noise=-38dB:d=1.7', '-f', 'null', '-']);
     const inicios = [...registro.matchAll(/silence_start: ([\d.]+)/g)].map((m) => Number(m[1]));
     const finales = [...registro.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
     const total = Number(registro.match(/Duration: (\d+):(\d+):([\d.]+)/).slice(1).reduce((s, v) => s * 60 + Number(v), 0));
