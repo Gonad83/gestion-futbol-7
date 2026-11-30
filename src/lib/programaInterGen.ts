@@ -47,6 +47,8 @@ export type Programa = {
   dias: Dia[];
   formato: { titulo: string; texto: string; copa: 'oro' | 'plata' }[];
   reglaCentral: string;
+  /** Lo que piden las bases para presentarse a jugar. */
+  paraElDia: { minutosAcreditacion: number; llevar: string[] };
   reglas: { titulo: string; puntos: string[] }[];
 };
 
@@ -127,6 +129,14 @@ export const PROGRAMAS: Record<number, Programa> = {
       { titulo: 'Copa Plata · 4 equipos', texto: 'El peor tercero, más los 3 equipos que terminan cuartos.', copa: 'plata' },
     ],
     reglaCentral: 'Los cupos se definen por grupo; el ranking ordena a los 8 clasificados.',
+    paraElDia: {
+      minutosAcreditacion: 30,
+      llevar: [
+        'Carnet de identidad, para acreditarte en la Mesa de Control.',
+        'Camiseta del color del equipo con número en la espalda (sirve huincha).',
+        'Zapatillas o zapatos sin toperoles metálicos: están prohibidos.',
+      ],
+    },
     reglas: [
       {
         titulo: 'Quiénes clasifican',

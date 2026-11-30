@@ -284,7 +284,7 @@ export default function InterGeneraciones() {
             </>
           )}
           {tabActiva === 'torneo' && (
-            <TorneoInterGen year={year} teamId={teamId!} puedeEditar={isAdmin || isMatchmaker}
+            <TorneoInterGen year={year} teamId={teamId!} puedeEditar={isAdmin || isMatchmaker} lugar={edition.location}
               convocatoria={{ edicionId: edition.id, plantel, miJugadorId: playerProfile?.id ?? null }} />
           )}
           {tabActiva === 'jugadores' && (

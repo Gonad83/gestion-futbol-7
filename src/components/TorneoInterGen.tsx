@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Clock, Copy, MapPin, Trophy, Users, Coffee, PartyPopper, Pencil, Trash2, ClipboardList, Shirt, Goal } from 'lucide-react';
+import { CalendarDays, Check, Clock, Copy, MapPin, Trophy, Users, Coffee, PartyPopper, Pencil, Trash2, ClipboardList, Shirt, Goal, ListChecks } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { aviso, confirmar } from '../lib/avisos';
 import { copiarTexto } from '../lib/copiarTexto';
@@ -30,9 +30,11 @@ type Props = {
   year: number; teamId: number; puedeEditar: boolean;
   /** Con la edición creada: los inscritos marcan a qué partidos van y se arma la formación. */
   convocatoria?: { edicionId: string; plantel: Inscrito[]; miJugadorId: string | null };
+  /** Dónde se juega, para la lista del día. */
+  lugar?: string | null;
 };
 
-export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria }: Props) {
+export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria, lugar }: Props) {
   const programa = PROGRAMAS[year];
   const [resultados, setResultados] = useState<Map<string, Resultado>>(new Map());
   const [editando, setEditando] = useState<string | null>(null);
@@ -336,6 +338,25 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
             </p>
             {acciones(proximo)}
           </div>
+          <div className="max-w-md mx-auto mt-5 rounded-2xl p-4" style={{ background: 'rgba(10,14,20,0.7)' }}>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] mb-2.5 flex items-center gap-1.5" style={{ color: ORO }}>
+              <ListChecks size={14} /> Para el día
+            </p>
+            <ul className="space-y-2 text-sm text-white/85">
+              {[
+                // La acreditación es una sola vez, antes de nuestro primer partido.
+                ...(proximo === nuestros[0]
+                  ? [`Llega a las ${horaDe(new Date(proximo.inicio.getTime() - programa.paraElDia.minutosAcreditacion * 60000))}: hay que acreditarse ${programa.paraElDia.minutosAcreditacion} minutos antes de nuestro primer partido.`]
+                  : []),
+                ...programa.paraElDia.llevar,
+                ...(lugar ? [`Se juega en ${lugar}.`] : []),
+              ].map(texto => (
+                <li key={texto} className="flex items-start gap-2">
+                  <Check size={15} className="shrink-0 mt-0.5 text-soccer-green" /> <span>{texto}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       )}
 
@@ -593,6 +614,9 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
     </div>
   );
 }
+
+/** Hora en 24 h: 19:15. */
+const horaDe = (f: Date) => `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
 
 const SIN_RESPUESTAS = new Map<string, EstadoConvocatoria>();
 const SIN_GOLES: GolesPartido = new Map();
