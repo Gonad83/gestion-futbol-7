@@ -32,7 +32,12 @@ interface Reloj { paso: number; ms: number }
  * mueven paso a paso mientras el texto explica cada movimiento.
  * Se monta con `key={leccion.id}` para que cada lección parta de cero.
  */
-export function PizarraAnimada({ leccion, children }: { leccion: Leccion; children?: ReactNode }) {
+export function PizarraAnimada({ leccion, final, children }: {
+  leccion: Leccion;
+  /** Lo que aparece sobre la cancha al terminar, junto a «Ver de nuevo». */
+  final?: ReactNode;
+  children?: ReactNode;
+}) {
   const uid = useId().replace(/:/g, '');
   const estados = useMemo(() => estadosDe(leccion), [leccion]);
   // Duración en ms de la narración de cada paso, si la lección ya tiene voz.
@@ -148,17 +153,10 @@ export function PizarraAnimada({ leccion, children }: { leccion: Leccion; childr
   const pase = hayPase ? recorte(posBalon(antes), posBalon(despues), 1.6) : null;
 
   return (
-    // En el celular el texto va arriba de la cancha para que se lean juntos sin
-    // desplazarse; en pantallas anchas la cancha queda a la izquierda.
-    <div className="grid gap-4 xl:gap-x-6 xl:grid-cols-[auto_minmax(0,1fr)] xl:grid-rows-[auto_auto_1fr]">
-      <div className="rounded-2xl bg-surface-low p-4 md:p-5 min-h-[10.5rem] md:min-h-[7.5rem] xl:col-start-2">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-soccer-green mb-2">
-          Paso {reloj.paso + 1} de {leccion.pasos.length}
-        </p>
-        <p className="font-body text-[15px] md:text-base leading-relaxed text-white/90" aria-live="polite">{paso.texto}</p>
-      </div>
-
-      <div className="mx-auto w-full max-w-[calc(46dvh*0.75)] md:max-w-[calc(54dvh*0.75)] xl:max-w-none xl:w-[calc(74dvh*0.75)] xl:col-start-1 xl:row-start-1 xl:row-span-3">
+    // Como un video: la cancha arriba y el texto debajo, como subtítulo. En
+    // pantallas anchas la cancha queda a la izquierda.
+    <div className="grid gap-3 xl:gap-x-6 xl:grid-cols-[auto_minmax(0,1fr)] xl:grid-rows-[auto_auto_1fr]">
+      <div className="relative mx-auto w-full max-w-[calc(46dvh*0.75)] md:max-w-[calc(54dvh*0.75)] xl:max-w-none xl:w-[calc(74dvh*0.75)] xl:col-start-1 xl:row-start-1 xl:row-span-3">
         <svg
           viewBox="0 0 75 100"
           role="img"
@@ -244,7 +242,44 @@ export function PizarraAnimada({ leccion, children }: { leccion: Leccion; childr
             <circle r="0.5" fill="#10141a" />
           </g>
         </svg>
+
+        {/* Tocar la cancha pausa o sigue, como en cualquier video. */}
+        {!terminado && (
+          <button
+            type="button"
+            onClick={alternar}
+            aria-label={reproduciendo ? 'Pausar' : 'Reproducir'}
+            className="absolute inset-0 rounded-2xl flex items-center justify-center"
+          >
+            {!reproduciendo && (
+              <span className="w-16 h-16 rounded-full bg-black/60 backdrop-blur flex items-center justify-center text-white">
+                <Play size={28} fill="currentColor" className="ml-1" />
+              </span>
+            )}
+          </button>
+        )}
+
+        {terminado && (
+          <div className="absolute inset-0 rounded-2xl bg-[#10141a]/90 backdrop-blur-sm p-4 flex flex-col justify-center gap-3 overflow-y-auto">
+            {final}
+            <button
+              type="button"
+              onClick={reiniciar}
+              className="flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-bold bg-white/10 text-white/80 hover:bg-white/15 hover:text-white transition-colors"
+            >
+              <RotateCcw size={16} />
+              Ver de nuevo
+            </button>
+          </div>
+        )}
       </div>
+
+      <p
+        className="rounded-2xl bg-surface-low px-4 py-3 min-h-[5.75rem] font-body text-[15px] md:text-base leading-relaxed text-white/90 xl:col-start-2 xl:row-start-1"
+        aria-live="polite"
+      >
+        {paso.texto}
+      </p>
 
       <div className="min-w-0 xl:col-start-2">
           <div className="flex gap-1.5 mb-3">
@@ -287,7 +322,7 @@ export function PizarraAnimada({ leccion, children }: { leccion: Leccion; childr
             )}
           </div>
 
-          <div className="flex justify-center gap-5 mt-4 text-[11px] font-semibold text-white/55">
+          <div className="flex justify-center gap-4 mt-3 text-[11px] font-semibold text-white/45">
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: NUESTRO }} />Nosotros</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: RIVAL }} />Rival</span>
             <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dashed border-white/60" />Carrera</span>
@@ -295,7 +330,7 @@ export function PizarraAnimada({ leccion, children }: { leccion: Leccion; childr
           </div>
       </div>
 
-      <div className="min-w-0 space-y-4 xl:col-start-2">{children}</div>
+      <div className="min-w-0 space-y-3 xl:col-start-2">{children}</div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Film, Link2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Link2, Play, Share2 } from 'lucide-react';
 import { PizarraAnimada } from '../components/PizarraAnimada';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -16,17 +16,17 @@ const CLAVE_FORMACION = 'tactica-formacion';
 /** Pestañas de la lista. Cada formación muestra las suyas. */
 type Filtro = 'para-ti' | 'sistema' | 'posicion' | 'principios' | 'basico' | 'intermedio' | 'avanzado';
 const color = (nivel: string) => NIVELES.find((n) => n.id === nivel)!.color;
-const PESTANAS: Record<Formacion, { id: Filtro; nombre: string; color: string; bajada: string }[]> = {
+const PESTANAS: Record<Formacion, { id: Filtro; nombre: string; color: string }[]> = {
   '1321': [
-    { id: 'sistema', nombre: 'El sistema', color: color('1321'), bajada: 'Cómo se para y se mueve el equipo en 1-3-2-1.' },
-    { id: 'posicion', nombre: 'Por posición', color: color('posicion'), bajada: 'Qué hace cada puesto.' },
-    { id: 'principios', nombre: 'Principios de juego', color: color('intermedio'), bajada: 'Pases, apoyos, presión y relevos, con el equipo parado en 1-3-2-1.' },
+    { id: 'sistema', nombre: 'El sistema', color: color('1321') },
+    { id: 'posicion', nombre: 'Por posición', color: color('posicion') },
+    { id: 'principios', nombre: 'Principios de juego', color: color('intermedio') },
   ],
   '1231': [
-    { id: 'basico', nombre: 'Básico', color: color('basico'), bajada: 'Lo que todo el equipo tiene que saber.' },
-    { id: 'intermedio', nombre: 'Intermedio', color: color('intermedio'), bajada: 'Jugar como equipo con y sin balón.' },
-    { id: 'avanzado', nombre: 'Avanzado', color: color('avanzado'), bajada: 'Presión, rotaciones y ventajas.' },
-    { id: 'posicion', nombre: 'Por posición', color: color('posicion'), bajada: 'Qué hace cada puesto.' },
+    { id: 'basico', nombre: 'Básico', color: color('basico') },
+    { id: 'intermedio', nombre: 'Intermedio', color: color('intermedio') },
+    { id: 'avanzado', nombre: 'Avanzado', color: color('avanzado') },
+    { id: 'posicion', nombre: 'Por posición', color: color('posicion') },
   ],
 };
 
@@ -87,8 +87,6 @@ export default function Tactica() {
 
   // Sin lección en el enlace se abre la primera que le sirve a su puesto.
   const leccion = pedida ?? paraTi[0] ?? listaDe(pestanasFormacion[0].id)[0];
-  const indice = LECCIONES.indexOf(leccion);
-  const nivel = NIVELES.find((n) => n.id === leccion.nivel)!;
 
   // La pestaña elegida a mano vale mientras no se cambie de lección; al abrir
   // otra, la lista muestra la pestaña de esa lección.
@@ -171,154 +169,138 @@ export default function Tactica() {
     }
   };
 
-  const vistasParaTi = paraTi.filter((l) => vistas.includes(l.id)).length;
-  const pestanas: { id: Filtro; nombre: string; color: string; bajada: string }[] = [
-    ...(puesto ? [{
-      id: 'para-ti' as const,
-      nombre: 'Para ti',
-      color: '#44f3a9',
-      bajada: `Lo que más le sirve a tu puesto (${PUESTOS.find((p) => p.id === puesto)!.nombre.toLowerCase()}): llevas ${vistasParaTi} de ${paraTi.length}. Después, sigue con las demás pestañas.`,
-    }] : []),
+  const pestanas: { id: Filtro; nombre: string; color: string }[] = [
+    ...(puesto ? [{ id: 'para-ti' as const, nombre: 'Para ti', color: '#44f3a9' }] : []),
     ...pestanasFormacion,
   ];
-
+  const vistasEn = (lista: Leccion[]) => lista.filter((l) => vistas.includes(l.id)).length;
   const vistasValidas = vistas.filter((id) => LECCIONES.some((l) => l.id === id)).length;
 
+  // Dónde está la lección dentro de su pestaña, para el «3 de 9» sobre la cancha.
+  const pestanaActual = pestanas.find((p) => p.id === filtro)!;
+  const enPestana = listaDe(filtro).includes(leccion) ? listaDe(filtro) : listaDe(propia);
+  const nombrePestana = listaDe(filtro).includes(leccion) ? pestanaActual.nombre : pestanas.find((p) => p.id === propia)?.nombre;
+
+  const botonSecundario = 'flex items-center justify-center gap-2 h-12 px-4 rounded-xl text-sm font-bold transition-colors bg-white/5 text-white/75 hover:text-white hover:bg-white/10 disabled:opacity-50';
+
   return (
-    <div className="space-y-10">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-soccer-green mb-1">Escuela táctica</p>
-          <h1 className="font-headline text-3xl md:text-4xl font-black tracking-tight text-white">Cómo jugamos</h1>
-          <p className="text-sm text-white/60 mt-1">Fútbol 7 explicado con fichas, de lo básico a lo avanzado.</p>
-          <div className="flex flex-wrap items-center gap-2 mt-4" role="group" aria-label="Formación">
-            <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/50 mr-1">Formación</span>
+    <div className="space-y-8">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-headline text-2xl md:text-3xl font-black tracking-tight text-white">Táctica</h1>
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-full bg-white/5 p-1" role="group" aria-label="Formación">
             {FORMACIONES.map((f, i) => (
               <button
                 key={f.id}
                 type="button"
                 aria-pressed={formacion === f.id}
                 onClick={() => elegirFormacion(f.id)}
+                title={i === 0 ? 'Nuestra formación' : undefined}
                 className={cn(
-                  'px-4 h-11 rounded-full text-sm font-bold transition-colors',
-                  formacion === f.id ? 'bg-soccer-green text-[#003822]' : 'bg-white/5 text-white/65 hover:text-white hover:bg-white/10',
+                  'px-3.5 h-9 rounded-full text-sm font-bold tabular-nums transition-colors',
+                  formacion === f.id ? 'bg-soccer-green text-[#003822]' : 'text-white/60 hover:text-white',
                 )}
               >
-                {f.nombre}{i === 0 && <span className="font-semibold opacity-70"> · la nuestra</span>}
+                {f.nombre}
               </button>
             ))}
           </div>
-        </div>
-        <div className="text-right">
-          <p className="font-headline text-2xl font-black tabular-nums text-white">
-            {vistasValidas}<span className="text-white/40 text-base"> / {LECCIONES.length}</span>
-          </p>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-white/50">lecciones vistas</p>
+          <span className="text-xs font-bold tabular-nums text-white/50" title="Lecciones vistas">
+            <Check size={14} className="inline -mt-0.5 mr-1 text-soccer-green" />
+            {vistasValidas}/{LECCIONES.length}
+          </span>
         </div>
       </header>
 
-      <section id="leccion" aria-labelledby="titulo-leccion" className="space-y-5 scroll-mt-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] mb-1" style={{ color: nivel.color }}>
-            {nivel.nombre} · Lección {indice + 1}
-          </p>
-          <h2 id="titulo-leccion" className="font-headline text-2xl font-black tracking-tight text-white">{leccion.titulo}</h2>
-          <p className="text-sm text-white/60 mt-0.5">{leccion.resumen}</p>
+      <section id="leccion" aria-labelledby="titulo-leccion" className="space-y-3 scroll-mt-4">
+        <div className="flex items-end justify-between gap-3">
+          <h2 id="titulo-leccion" className="font-headline text-xl md:text-2xl font-black tracking-tight text-white leading-tight">{leccion.titulo}</h2>
+          {nombrePestana && (
+            <span className="shrink-0 text-xs font-bold tabular-nums text-white/45 pb-0.5">
+              {nombrePestana} · {enPestana.indexOf(leccion) + 1}/{enPestana.length}
+            </span>
+          )}
         </div>
 
-        <PizarraAnimada key={leccion.id} leccion={leccion}>
-          <div className="rounded-2xl bg-surface-low p-4 md:p-5">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/50 mb-3">Para llevar a la cancha</h3>
-            <ul className="space-y-2">
-              {leccion.claves.map((clave) => (
-                <li key={clave} className="flex gap-2.5 text-sm text-white/85 leading-snug">
-                  <Check size={16} className="shrink-0 mt-0.5 text-soccer-green" />
-                  {clave}
-                </li>
-              ))}
-            </ul>
-            <p className="text-xs text-white/50 mt-4 leading-relaxed">
-              Para profundizar: {leccion.fuentes.map((f) => BIBLIOGRAFIA[f].cita.split('.')[0].split(',')[0]).join(' · ')}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            {anterior && (
-              <button
-                type="button"
-                onClick={() => abrir(anterior)}
-                title={anterior.titulo}
-                className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-colors bg-white/5 text-white/70 hover:text-white hover:bg-white/10"
-              >
-                <ArrowLeft size={16} />
-                Anterior
-              </button>
-            )}
-            {siguiente && (
-              <button type="button" onClick={() => abrir(siguiente)} className="btn-primary flex-1 min-w-[12rem] flex items-center justify-center gap-2 !py-3">
-                <span className="truncate">Siguiente: {siguiente.titulo}</span>
-                <ArrowRight size={16} className="shrink-0" />
-              </button>
-            )}
+        <PizarraAnimada
+          key={leccion.id}
+          leccion={leccion}
+          final={(
+            <>
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-soccer-green">Para llevar a la cancha</p>
+              <ul className="space-y-2">
+                {leccion.claves.map((clave) => (
+                  <li key={clave} className="flex gap-2 text-[13px] text-white/90 leading-snug">
+                    <Check size={15} className="shrink-0 mt-0.5 text-soccer-green" />
+                    {clave}
+                  </li>
+                ))}
+              </ul>
+              {siguiente && (
+                <button type="button" onClick={() => abrir(siguiente)} className="btn-primary flex items-center justify-center gap-2 h-11 !py-0 mt-1">
+                  Siguiente lección
+                  <ArrowRight size={16} />
+                </button>
+              )}
+            </>
+          )}
+        >
+          <div className="flex gap-2">
+            <button type="button" onClick={() => anterior && abrir(anterior)} disabled={!anterior} aria-label="Lección anterior" title={anterior?.titulo} className={botonSecundario}>
+              <ArrowLeft size={18} />
+            </button>
             <button
               type="button"
-              onClick={compartirVideo}
-              disabled={preparandoVideo}
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-colors bg-white/5 text-white/70 hover:text-white hover:bg-white/10 disabled:opacity-60"
+              onClick={() => siguiente && abrir(siguiente)}
+              disabled={!siguiente}
+              className="btn-primary flex-1 min-w-0 flex items-center justify-center gap-2 h-12 !py-0 disabled:opacity-50"
             >
-              <Film size={16} />
-              {preparandoVideo ? 'Preparando…' : 'Compartir video'}
+              {/* En el celular no cabe el título: basta con «Siguiente». */}
+              <span className="sm:hidden">{siguiente ? 'Siguiente' : 'Última lección'}</span>
+              <span className="hidden sm:inline truncate">{siguiente ? `Siguiente: ${siguiente.titulo}` : 'Última lección'}</span>
+              <ArrowRight size={18} className="shrink-0" />
+            </button>
+            <button type="button" onClick={compartirVideo} disabled={preparandoVideo} aria-label="Compartir el video" title="Compartir el video (WhatsApp)" className={botonSecundario}>
+              <Share2 size={18} />
             </button>
             <button
               type="button"
               onClick={copiarEnlace}
-              className={cn(
-                'flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-colors',
-                copiado ? 'bg-soccer-green/15 text-soccer-green' : 'bg-white/5 text-white/70 hover:text-white hover:bg-white/10',
-              )}
+              aria-label={copiado ? 'Enlace copiado' : 'Copiar enlace'}
+              title={copiado ? 'Enlace copiado' : 'Copiar enlace'}
+              className={cn(botonSecundario, copiado && '!bg-soccer-green/15 !text-soccer-green')}
             >
-              {copiado ? <Check size={16} /> : <Link2 size={16} />}
-              {copiado ? 'Enlace copiado' : 'Copiar enlace'}
+              {copiado ? <Check size={18} /> : <Link2 size={18} />}
             </button>
           </div>
         </PizarraAnimada>
       </section>
 
-      <section aria-labelledby="titulo-lecciones" className="space-y-4">
-        <h2 id="titulo-lecciones" className="font-headline text-xl font-black tracking-tight text-white">
-          Lecciones del {FORMACIONES.find((f) => f.id === formacion)!.nombre}
-        </h2>
+      <section aria-labelledby="titulo-lecciones" className="space-y-3">
+        <h2 id="titulo-lecciones" className="font-headline text-lg font-black tracking-tight text-white">Lecciones</h2>
 
-        <div className="rounded-2xl bg-surface-low p-4">
-          <p className="text-sm font-semibold text-white/85">
-            {puesto ? 'Tu puesto' : '¿En qué puesto juegas?'}
-            <span className="font-normal text-white/50">
-              {puesto
-                ? puestoElegido || !playerProfile?.position ? ' · elegido por ti' : ` · según tu ficha (${playerProfile.position})`
-                : ' Elige uno y te mostramos primero las lecciones que más te sirven.'}
-            </span>
-          </p>
-          <div className="flex flex-wrap gap-2 mt-3">
-            {PUESTOS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={puesto === p.id}
-                onClick={() => elegirPuesto(p.id)}
-                className={cn(
-                  'px-3.5 h-10 rounded-full text-sm font-bold transition-colors',
-                  puesto === p.id ? 'bg-soccer-green text-[#003822]' : 'bg-white/5 text-white/65 hover:text-white hover:bg-white/10',
-                )}
-              >
-                {p.nombre}
-              </button>
-            ))}
-          </div>
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" role="group" aria-label="Mi puesto">
+          <span className="shrink-0 text-xs font-bold text-white/45 mr-1">Mi puesto</span>
+          {PUESTOS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={puesto === p.id}
+              onClick={() => elegirPuesto(p.id)}
+              className={cn(
+                'shrink-0 px-3 h-9 rounded-full text-[13px] font-bold transition-colors',
+                puesto === p.id ? 'bg-soccer-green text-[#003822]' : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10',
+              )}
+            >
+              {p.nombre}
+            </button>
+          ))}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" role="tablist" aria-label="Nivel">
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" role="tablist" aria-label="Grupo de lecciones">
           {pestanas.map((n) => {
             const activo = filtro === n.id;
+            const lista = listaDe(n.id);
             return (
               <button
                 key={n.id}
@@ -327,21 +309,20 @@ export default function Tactica() {
                 aria-selected={activo}
                 onClick={() => setEleccion({ leccion: leccion.id, nivel: n.id })}
                 className={cn(
-                  'shrink-0 px-4 h-11 rounded-full text-sm font-bold transition-colors',
+                  'shrink-0 flex items-center gap-2 px-4 h-11 rounded-full text-sm font-bold transition-colors',
                   activo ? 'text-[#10141a]' : 'bg-white/5 text-white/65 hover:text-white hover:bg-white/10',
                 )}
                 style={activo ? { background: n.color } : undefined}
               >
                 {n.nombre}
+                <span className={cn('text-xs tabular-nums', activo ? 'opacity-60' : 'text-white/40')}>{vistasEn(lista)}/{lista.length}</span>
               </button>
             );
           })}
         </div>
-        <p className="text-sm text-white/55">{pestanas.find((n) => n.id === filtro)!.bajada}</p>
 
-        <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {listaDe(filtro).map((l) => {
-            const i = LECCIONES.indexOf(l);
+        <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {listaDe(filtro).map((l, i) => {
             const actual = l.id === leccion.id;
             const vista = vistas.includes(l.id);
             return (
@@ -351,22 +332,19 @@ export default function Tactica() {
                   onClick={() => abrir(l)}
                   aria-current={actual ? 'true' : undefined}
                   className={cn(
-                    'w-full h-full text-left p-4 rounded-2xl flex gap-3.5 transition-colors',
+                    'w-full h-full text-left px-3 py-3 rounded-xl flex items-center gap-3 transition-colors',
                     actual ? 'bg-soccer-green/10 ring-1 ring-inset ring-soccer-green/30' : 'bg-surface-low hover:bg-surface',
                   )}
                 >
                   <span
                     className={cn(
-                      'shrink-0 w-9 h-9 rounded-xl flex items-center justify-center font-headline font-black text-sm tabular-nums',
-                      vista ? 'bg-soccer-green/15 text-soccer-green' : 'bg-white/5 text-white/60',
+                      'shrink-0 w-8 h-8 rounded-lg flex items-center justify-center font-headline font-black text-xs tabular-nums',
+                      actual ? 'bg-soccer-green text-[#003822]' : vista ? 'bg-soccer-green/15 text-soccer-green' : 'bg-white/5 text-white/55',
                     )}
                   >
-                    {vista && !actual ? <Check size={16} /> : i + 1}
+                    {actual ? <Play size={13} fill="currentColor" className="ml-0.5" /> : vista ? <Check size={15} /> : i + 1}
                   </span>
-                  <span className="min-w-0">
-                    <span className="block font-headline font-bold text-white leading-tight">{l.titulo}</span>
-                    <span className="block text-xs text-white/55 mt-1 leading-snug">{l.resumen}</span>
-                  </span>
+                  <span className="min-w-0 font-headline font-bold text-[15px] text-white leading-tight">{l.titulo}</span>
                 </button>
               </li>
             );
@@ -374,22 +352,22 @@ export default function Tactica() {
         </ol>
       </section>
 
-      <section aria-labelledby="titulo-libros" className="space-y-4">
+      <section aria-labelledby="titulo-libros">
         <h2 id="titulo-libros">
           <button
             type="button"
             onClick={() => setFuentesAbiertas((v) => !v)}
             aria-expanded={fuentesAbiertas}
             aria-controls="lista-libros"
-            className="w-full flex items-center gap-2.5 rounded-2xl bg-surface-low hover:bg-surface px-4 py-3.5 text-left transition-colors"
+            className="flex items-center gap-2 text-sm font-bold text-white/50 hover:text-white transition-colors"
           >
-            <BookOpen size={18} className="shrink-0 text-neon-gold" />
-            <span className="font-headline text-lg font-black tracking-tight text-white">Libros y fuentes</span>
-            <ChevronDown size={18} className={cn('ml-auto shrink-0 text-white/50 transition-transform', fuentesAbiertas && 'rotate-180')} />
+            <BookOpen size={16} className="text-neon-gold" />
+            Libros y fuentes
+            <ChevronDown size={16} className={cn('transition-transform', fuentesAbiertas && 'rotate-180')} />
           </button>
         </h2>
         {fuentesAbiertas && (
-          <div id="lista-libros" className="space-y-4">
+          <div id="lista-libros" className="space-y-3 mt-3">
             <p className="text-sm text-white/55 max-w-2xl">
               Las lecciones resumen con nuestras palabras los principios que enseñan estas obras; no reproducen su texto.
             </p>
