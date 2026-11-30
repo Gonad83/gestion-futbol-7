@@ -109,9 +109,32 @@ export function puestoDe(posicion: string | null | undefined): Puesto | null {
   return null;
 }
 
+export type Formacion = '1321' | '1231';
+/** La primera es la formación con que juega el equipo: es la que se abre por defecto. */
+export const FORMACIONES: { id: Formacion; nombre: string }[] = [
+  { id: '1321', nombre: '1-3-2-1' },
+  { id: '1231', nombre: '1-2-3-1' },
+];
+
+/** Lecciones pensadas solo para el 1-2-3-1: su forma, sus volantes de banda o sus dos defensas. */
+const SOLO_1231 = new Set([
+  'sistema', 'salida', 'bascular', 'doblar', 'presion-alta', 'rotaciones', 'contraataque',
+  'pos-arquero', 'pos-defensas', 'pos-bandas', 'pos-medio', 'pos-delantero', 'ban-encarar', 'ban-lado-lejano',
+]);
+
+/**
+ * Si una lección le sirve a un equipo que juega con esa formación. Los
+ * principios generales (pared, apoyos, relevos…) valen para las dos aunque la
+ * pizarra los dibuje en 1-2-3-1.
+ */
+export function sirveEn(leccion: Leccion, formacion: Formacion): boolean {
+  if (leccion.nivel === '1321' || leccion.id.startsWith('lat-')) return formacion === '1321';
+  return formacion === '1231' || !SOLO_1231.has(leccion.id);
+}
+
 /** Lecciones que más le sirven a un puesto: primero las propias del puesto, después las de equipo. */
-export function leccionesPara(puesto: Puesto): Leccion[] {
-  const utiles = LECCIONES.filter((l) => l.puestos?.includes(puesto));
+export function leccionesPara(puesto: Puesto, formacion?: Formacion): Leccion[] {
+  const utiles = LECCIONES.filter((l) => l.puestos?.includes(puesto) && (!formacion || sirveEn(l, formacion)));
   // 0: escrita para ese puesto; 1: de otro puesto pero también le sirve; 2: de equipo.
   const orden = (l: Leccion) => (l.nivel !== 'posicion' ? 2 : l.puestos?.[0] === puesto ? 0 : 1);
   return [0, 1, 2].flatMap((grupo) => utiles.filter((l) => orden(l) === grupo));

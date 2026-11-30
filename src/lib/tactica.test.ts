@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BIBLIOGRAFIA, LECCIONES, NIVELES, PUESTOS, estadosDe, leccionesPara, posBalon, puestoDe } from './tactica';
+import { BIBLIOGRAFIA, FORMACIONES, LECCIONES, NIVELES, PUESTOS, estadosDe, leccionesPara, posBalon, puestoDe, sirveEn } from './tactica';
 
 describe('lecciones de táctica', () => {
   it('tienen identificadores únicos y hay lecciones en todos los niveles', () => {
@@ -72,6 +72,21 @@ describe('lecciones de táctica', () => {
       expect(lista[0].puestos?.[0]).toBe(id);
     }
     expect(leccionesPara('lateral')[0].id).toBe('lat-segundo-palo');
+  });
+
+  it('separa las lecciones por formación y la nuestra, el 1-3-2-1, va primero', () => {
+    expect(FORMACIONES[0].id).toBe('1321');
+    const de = (f: '1321' | '1231') => LECCIONES.filter(l => sirveEn(l, f)).map(l => l.id);
+    expect(de('1321')).toContain('1321-sistema');
+    expect(de('1321')).toContain('pared');
+    expect(de('1321')).not.toContain('sistema');
+    expect(de('1321')).not.toContain('pos-bandas');
+    expect(de('1231')).toContain('sistema');
+    expect(de('1231')).not.toContain('1321-sistema');
+    // Ninguna lección queda fuera de las dos formaciones.
+    expect(LECCIONES.filter(l => !sirveEn(l, '1321') && !sirveEn(l, '1231'))).toEqual([]);
+    // En cada formación, cada puesto tiene lecciones propias.
+    for (const f of FORMACIONES) for (const p of PUESTOS) expect(leccionesPara(p.id, f.id).length, `${p.id} en ${f.id}`).toBeGreaterThan(3);
   });
 
   it('acumula los movimientos y deja el balón con quien lo recibe', () => {
