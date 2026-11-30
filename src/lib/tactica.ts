@@ -6,12 +6,12 @@
  *
  * Coordenadas: x de 0 (banda izquierda) a 100 (banda derecha); y de 0 (arco
  * rival, arriba) a 100 (arco propio, abajo). Nuestro equipo ataca hacia arriba.
- * Nuestras fichas se llaman por su puesto (AR, DI, DD, VI, MC, VD, DC) y las
- * rivales r1…r7.
+ * Nuestras fichas se llaman por su puesto (AR, DI, DD, VI, MC, VD, DC en el
+ * 1-2-3-1; AR, LI, CT, LD, MI, MD, DC en el 1-3-2-1) y las rivales r1…r7.
  */
 
 export type Pos = [number, number];
-export type Nivel = 'basico' | 'intermedio' | 'avanzado' | 'posicion';
+export type Nivel = 'basico' | 'intermedio' | 'avanzado' | 'posicion' | '1321';
 
 export interface Paso {
   texto: string;
@@ -69,6 +69,7 @@ export const NIVELES: { id: Nivel; nombre: string; color: string; bajada: string
   { id: 'intermedio', nombre: 'Intermedio', color: '#9acbff', bajada: 'Jugar como equipo con y sin balón' },
   { id: 'avanzado', nombre: 'Avanzado', color: '#ffd08b', bajada: 'Presión, rotaciones y ventajas' },
   { id: 'posicion', nombre: 'Por posición', color: '#c4b5fd', bajada: 'Qué hace cada puesto' },
+  { id: '1321', nombre: '1-3-2-1', color: '#f9a8d4', bajada: 'El otro sistema: tres atrás, dos medios y un delantero' },
 ];
 
 export const BIBLIOGRAFIA: Record<string, { cita: string; aporta: string; url: string }> = {
@@ -107,6 +108,11 @@ export const BIBLIOGRAFIA: Record<string, { cita: string; aporta: string; url: s
 /** 1-2-3-1 en su forma base. */
 const BASE: Record<string, Pos> = {
   AR: [50, 93], DI: [32, 78], DD: [68, 78], VI: [14, 58], MC: [50, 62], VD: [86, 58], DC: [50, 34],
+};
+
+/** 1-3-2-1 en su forma base: laterales (LI, LD), central (CT) y dos medios (MI, MD). */
+const BASE_1321: Record<string, Pos> = {
+  AR: [50, 93], LI: [22, 74], CT: [50, 80], LD: [78, 74], MI: [38, 56], MD: [62, 56], DC: [50, 32],
 };
 
 export const LECCIONES: Leccion[] = [
@@ -586,5 +592,173 @@ export const LECCIONES: Leccion[] = [
     ],
     claves: ['Alternar apoyo y ruptura: si siempre haces lo mismo, te leen.', 'De espaldas, juega fácil; de frente, encara.'],
     fuentes: ['wanceulen', 'futsat'],
+  },
+  // ───────────────────────────── 1-3-2-1 ─────────────────────────────
+  {
+    id: '1321-sistema',
+    nivel: '1321',
+    titulo: 'El 1-3-2-1: quién es quién',
+    resumen: 'Tres atrás, dos medios y un delantero: el sistema más seguro.',
+    inicio: { ...BASE_1321 },
+    balon: 'AR',
+    pasos: [
+      { texto: 'Este es el 1-3-2-1: un arquero, tres defensas, dos medios y un delantero. Es el sistema más seguro atrás del fútbol 7.' },
+      { texto: 'Línea de tres: un central que manda y dos laterales. Con tres atrás casi nunca nos pillan mal parados.', resalta: ['LI', 'CT', 'LD'], lineas: [['LI', 'CT'], ['CT', 'LD']] },
+      { texto: 'Dos medios por dentro: juegan cerca uno del otro, uno un poco más adelantado. Son el enlace entre defensa y ataque.', resalta: ['MI', 'MD'], lineas: [['MI', 'MD']] },
+      { texto: 'Un delantero arriba: aguanta el balón y espera a los medios, que llegan desde atrás.', resalta: ['DC'] },
+      { texto: 'Ojo: no hay volantes de banda. El ancho lo dan los laterales cuando suben, y eso hay que entrenarlo.', mueve: { LI: [10, 56], LD: [90, 56] }, zonas: [[0, 34, 15, 40], [85, 34, 15, 40]] },
+    ],
+    claves: ['Tres atrás dan seguridad; los laterales dan el ancho al atacar.', 'Frente al 1-2-3-1: ganamos un defensa y perdemos un volante de banda.'],
+    fuentes: ['wanceulen', 'entrenador'],
+  },
+  {
+    id: '1321-salida',
+    nivel: '1321',
+    titulo: 'Salir jugando con tres atrás',
+    resumen: 'El arquero siempre tiene tres pases y uno queda libre.',
+    inicio: { ...BASE_1321, r5: [36, 46], r6: [64, 46], r7: [50, 62] },
+    balon: 'AR',
+    pasos: [
+      { texto: 'Saque de arco. Los laterales se abren hasta la raya y el central se queda frente al arquero: tres opciones de pase.', mueve: { LI: [8, 72], LD: [92, 72], CT: [50, 82] }, lineas: [['AR', 'LI'], ['AR', 'CT'], ['AR', 'LD']] },
+      { texto: 'El delantero rival tapa al central. No importa: con tres atrás siempre queda uno libre.', mueve: { r7: [50, 74] }, resalta: ['LD'] },
+      { texto: 'Pase al lateral libre, que recibe perfilado hacia adelante.', balon: 'LD' },
+      { texto: 'Un medio baja a ofrecerse en diagonal y el otro se aleja para arrastrar a su marca. Uno cerca, uno lejos.', mueve: { MD: [72, 60], MI: [44, 44], r6: [68, 50] }, lineas: [['LD', 'MD']] },
+      { texto: 'Pase al medio, que recibe de lado y ve la cancha de frente.', balon: 'MD' },
+      { texto: 'Y de ahí al otro medio o al delantero. En tres pases superamos su presión sin reventarla.', balon: 'MI' },
+    ],
+    claves: ['Laterales abiertos y central de seguro: el arquero siempre tiene tres pases.', 'Los dos medios nunca piden en la misma línea: uno cerca y otro lejos.'],
+    fuentes: ['coachingmanual', 'wanceulen'],
+  },
+  {
+    id: '1321-laterales',
+    nivel: '1321',
+    titulo: 'Atacar con los laterales',
+    resumen: 'Sin volantes de banda, el ancho llega desde atrás.',
+    inicio: { AR: [50, 93], LI: [20, 70], CT: [50, 76], LD: [80, 70], MI: [40, 54], MD: [60, 52], DC: [50, 30], r3: [58, 24], r4: [84, 50] },
+    balon: 'MD',
+    pasos: [
+      { texto: 'Tenemos el balón en el medio. Sin volantes de banda, ¿quién da el ancho? El lateral.', resalta: ['LD'] },
+      { texto: 'El lateral sube por fuera a toda velocidad mientras el medio conduce hacia adentro y atrae al rival.', mueve: { LD: [92, 44], MD: [62, 46], r4: [75, 49] } },
+      { texto: 'Pase al espacio: el lateral recibe en carrera, con toda la banda libre.', balon: 'LD', mueve: { LD: [92, 32] } },
+      { texto: 'Mientras tanto, equilibrio: el central y el otro lateral se cierran y un medio se queda. Siempre tres detrás del balón.', mueve: { CT: [56, 66], LI: [36, 66], MI: [44, 56] }, resalta: ['CT', 'LI', 'MI'], lineas: [['LI', 'CT'], ['CT', 'MI'], ['MI', 'LI']] },
+      { texto: 'Centro atrás: llegan el delantero al primer palo y el medio desde la segunda línea.', balon: 'MD', mueve: { DC: [56, 14], MD: [60, 26], r3: [50, 10] } },
+      { texto: 'Regla: sube un lateral a la vez. Si suben los dos, el central queda solo.' },
+    ],
+    claves: ['El lateral que sube da el ancho; el del otro lado se cierra.', 'Nunca los dos laterales arriba al mismo tiempo.'],
+    fuentes: ['wanceulen', 'entrenador'],
+  },
+  {
+    id: '1321-medios',
+    nivel: '1321',
+    titulo: 'Dos medios: uno va, otro queda',
+    resumen: 'Escalonados, nunca en la misma línea.',
+    inicio: { ...BASE_1321, MI: [40, 58], MD: [60, 58], r5: [42, 46], r6: [58, 46] },
+    balon: 'CT',
+    pasos: [
+      { texto: 'Los dos medios son el corazón del 1-3-2-1. Si se paran en la misma línea, un solo pase rival los supera a los dos.', lineas: [['MI', 'MD']] },
+      { texto: 'Por eso se escalonan: uno baja a recibir y el otro se adelanta entre líneas.', mueve: { MI: [42, 66], MD: [66, 40] }, lineas: [['CT', 'MI'], ['MI', 'MD']] },
+      { texto: 'El que bajó recibe del central y gira.', balon: 'MI' },
+      { texto: 'Pase al medio adelantado, que ya está a la espalda de los rivales.', balon: 'MD' },
+      { texto: 'Ahora el otro acompaña, pero sin pasar la línea del balón: uno ataca y el otro vigila la contra.', mueve: { MD: [64, 30], DC: [44, 20], MI: [48, 52] }, resalta: ['MI'], zonas: [[32, 44, 36, 18]] },
+      { texto: 'Se turnan: la próxima vez sube el otro. Lo que nunca pasa es que suban los dos.' },
+    ],
+    claves: ['Escalonados, nunca en línea.', 'Uno ataca y el otro equilibra: se avisan hablando.'],
+    fuentes: ['wanceulen', 'futsat'],
+  },
+  {
+    id: '1321-defensa',
+    nivel: '1321',
+    titulo: 'Defender en bloque 3-2',
+    resumen: 'Cinco jugadores cierran el centro; a la banda sale el lateral.',
+    inicio: {
+      AR: [50, 93], LI: [28, 76], CT: [50, 80], LD: [72, 76], MI: [40, 64], MD: [60, 64], DC: [50, 50],
+      r1: [50, 7], r2: [36, 30], r3: [64, 30], r4: [12, 46], r5: [50, 40], r6: [88, 46], r7: [50, 70],
+    },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Sin balón formamos dos líneas: tres atrás y dos medios delante, bien juntos. El centro queda cerrado con cinco jugadores.', zonas: [[24, 58, 52, 26]], lineas: [['LI', 'CT'], ['CT', 'LD'], ['MI', 'MD']] },
+      { texto: 'El balón va a la banda. Sale a tapar el lateral de ese lado; no un medio, que dejaría el centro abierto.', balon: 'r4', mueve: { r4: [12, 54], LI: [16, 64] }, resalta: ['LI'] },
+      { texto: 'El central y el otro lateral se deslizan hacia el balón: quedan de cobertura, en diagonal.', mueve: { CT: [38, 78], LD: [58, 78], AR: [46, 93] }, lineas: [['LI', 'CT'], ['CT', 'LD']] },
+      { texto: 'Los medios también basculan: uno ayuda al lateral y el otro cierra el pase al centro.', mueve: { MI: [28, 62], MD: [46, 62], DC: [38, 50] } },
+      { texto: 'El lado lejano queda libre a propósito. Si cambian de frente, basculamos todos hacia allá mientras el balón viaja.', resalta: ['r6'], zonas: [[72, 34, 28, 32]] },
+    ],
+    claves: ['A la banda sale el lateral; los medios cuidan el centro.', 'Tres atrás no es defender con tres: defendemos con seis.'],
+    fuentes: ['wanceulen', 'futsat'],
+  },
+  {
+    id: '1321-presion',
+    nivel: '1321',
+    titulo: 'Presionar con tres arriba',
+    resumen: 'Delantero y medios aprietan; el lateral salta a la banda.',
+    inicio: {
+      AR: [50, 90], LI: [24, 62], CT: [50, 68], LD: [76, 62], MI: [40, 44], MD: [60, 44], DC: [50, 24],
+      r1: [50, 6], r2: [34, 16], r3: [66, 16], r4: [10, 36], r5: [50, 34], r6: [90, 36], r7: [50, 58],
+    },
+    balon: 'r1',
+    pasos: [
+      { texto: 'Saque de arco rival. Vamos a presionar arriba con tres: el delantero y los dos medios.', resalta: ['DC', 'MI', 'MD'] },
+      { texto: 'Sale el pase a un defensa y el delantero corre en curva: lo aprieta y le tapa la vuelta al otro lado.', balon: 'r2', mueve: { DC: [44, 13] } },
+      { texto: 'El medio de ese lado salta sobre el pase al centro y el otro medio se cierra detrás.', mueve: { MI: [43, 27], MD: [54, 42] } },
+      { texto: 'Al rival solo le queda la banda. El lateral sube a esperar ese pase: llega justo cuando llega el balón.', mueve: { LI: [14, 44] }, resalta: ['LI'] },
+      { texto: 'Pase a la banda, el lateral se anticipa y robamos cerca del arco rival.', balon: 'LI', mueve: { LI: [13, 40], r4: [10, 33] } },
+      { texto: 'Atrás quedan el central y el otro lateral contra su delantero: dos contra uno. Por eso este sistema deja presionar sin miedo.', mueve: { LD: [62, 64], CT: [46, 68] }, resalta: ['CT', 'LD'] },
+    ],
+    claves: ['Presionan tres arriba y el lateral salta a la banda.', 'El central nunca sale: es el seguro de la presión.'],
+    fuentes: ['wanceulen', 'coachingmanual'],
+  },
+  {
+    id: '1321-contra',
+    nivel: '1321',
+    titulo: 'Robar y salir al contraataque',
+    resumen: 'Defender juntos y atacar en tres carriles.',
+    inicio: {
+      AR: [50, 93], LI: [30, 78], CT: [50, 82], LD: [70, 78], MI: [40, 66], MD: [60, 66], DC: [50, 48],
+      r2: [38, 30], r3: [62, 30], r4: [16, 58], r5: [46, 56], r6: [84, 54], r7: [52, 74],
+    },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Defendemos atrás con el bloque de cinco. El rival se confía y adelanta a casi todo su equipo.' },
+      { texto: 'Mal pase al centro y el medio lo intercepta. Tenemos cinco segundos antes de que se ordenen.', balon: 'MD', mueve: { MD: [56, 62] }, resalta: ['MD'] },
+      { texto: 'Primer pase hacia adelante, al delantero, que aguanta de espaldas.', balon: 'DC', mueve: { DC: [50, 42], r3: [54, 36] } },
+      { texto: 'Los dos medios salen disparados a los costados del delantero: atacamos en tres carriles.', mueve: { MI: [30, 44], MD: [72, 42] } },
+      { texto: 'El delantero descarga al medio que llega de frente y pica al arco.', balon: 'MD', mueve: { DC: [48, 24], MD: [72, 32], r3: [56, 28] } },
+      { texto: 'Los tres defensas acompañan hasta media cancha y se quedan. Si la perdemos, ya estamos armados.', mueve: { LI: [30, 60], CT: [50, 64], LD: [70, 60] }, lineas: [['LI', 'CT'], ['CT', 'LD']] },
+    ],
+    claves: ['Robar y mirar adelante: el primer pase es al delantero.', 'Atacan tres, equilibran tres.'],
+    fuentes: ['wanceulen', 'futsat'],
+  },
+  {
+    id: '1321-puestos',
+    nivel: '1321',
+    titulo: 'Cada puesto en el 1-3-2-1',
+    resumen: 'Qué cambia para el central, los laterales, los medios y el 9.',
+    inicio: { ...BASE_1321 },
+    balon: 'CT',
+    pasos: [
+      { texto: 'Central: el jefe de la defensa. No sale a las bandas, habla todo el partido y siempre queda como último hombre.', resalta: ['CT'], zonas: [[34, 70, 32, 18]] },
+      { texto: 'Laterales: defensas primero, pero son los que más corren. Suben por turno y vuelven siempre a la línea de tres.', resalta: ['LI', 'LD'], mueve: { LI: [12, 54] } },
+      { texto: 'Medios: nunca en línea, uno va y otro queda. Reciben de lado y cambian el juego de un lateral al otro.', resalta: ['MI', 'MD'], mueve: { LI: [22, 74], MI: [40, 62], MD: [62, 48] }, lineas: [['MI', 'MD']] },
+      { texto: 'Delantero: está solo, así que aguanta el balón hasta que lleguen los medios. Sin balón, orienta la salida rival hacia un lado.', resalta: ['DC'] },
+      { texto: 'Arquero: con tres atrás juega más adelantado, como un cuarto defensa, y es la salida fácil cuando nos presionan.', resalta: ['AR'], mueve: { AR: [50, 88] }, lineas: [['AR', 'LI'], ['AR', 'CT'], ['AR', 'LD']] },
+    ],
+    claves: ['El central manda, los laterales corren, los medios se escalonan.', 'Si falta alguien para atacar, sube un lateral; nunca el central.'],
+    fuentes: ['wanceulen', 'entrenador'],
+  },
+  {
+    id: '1321-cambio',
+    nivel: '1321',
+    titulo: 'Cambiar de sistema en el partido',
+    resumen: 'Cuándo usar el 1-3-2-1 y cómo pasar al 1-2-3-1.',
+    inicio: { ...BASE_1321 },
+    balon: 'CT',
+    pasos: [
+      { texto: '¿Cuándo jugar 1-3-2-1? Cuando el rival es más fuerte, cuando vamos ganando o cuando nos hacen daño de contraataque.', resalta: ['LI', 'CT', 'LD'] },
+      { texto: 'Ventaja: tres atrás más dos medios cierran el centro. Es muy difícil hacernos goles por dentro.', zonas: [[26, 50, 48, 36]] },
+      { texto: 'Costo: arriba somos menos. El delantero queda solo y las bandas vacías si los laterales no suben.', resalta: ['DC'], zonas: [[0, 20, 16, 40], [84, 20, 16, 40]] },
+      { texto: 'Para pasar al 1-2-3-1 e ir a buscar el partido: el central sube a medio centro y los dos medios se abren a las bandas.', mueve: { CT: [50, 62], MI: [14, 58], MD: [86, 58], LI: [32, 78], LD: [68, 78], DC: [50, 34] }, resalta: ['CT', 'MI', 'MD'] },
+      { texto: 'Y al revés para cerrarlo: el medio centro baja entre los defensas y los de banda se cierran por dentro.', mueve: { ...BASE_1321 }, resalta: ['CT', 'MI', 'MD'] },
+    ],
+    claves: ['Mismo equipo, dos dibujos: se cambia con una voz del capitán.', '1-3-2-1 para proteger; 1-2-3-1 para ir a buscar el partido.'],
+    fuentes: ['wanceulen', 'arda'],
   },
 ];

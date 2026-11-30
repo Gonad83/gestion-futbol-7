@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowRight, BookOpen, Check, Link2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Film, Link2 } from 'lucide-react';
 import { PizarraAnimada } from '../components/PizarraAnimada';
 import { BIBLIOGRAFIA, LECCIONES, NIVELES, type Nivel } from '../lib/tactica';
 import { cn } from '../lib/utils';
@@ -53,6 +53,33 @@ export default function Tactica() {
     } catch { /* sin permiso para el portapapeles */ }
   };
 
+  // En el teléfono abre el menú de compartir (WhatsApp) con el video adjunto;
+  // donde no se puede compartir archivos, lo descarga.
+  const [preparandoVideo, setPreparandoVideo] = useState(false);
+  const compartirVideo = async () => {
+    const url = `/videos/tactica/${leccion.id}.mp4`;
+    const nombre = `tactica-${leccion.id}.mp4`;
+    const descargar = () => {
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = nombre;
+      enlace.click();
+    };
+    setPreparandoVideo(true);
+    try {
+      const respuesta = await fetch(url);
+      if (!respuesta.ok) throw new Error('sin video');
+      const archivo = new File([await respuesta.blob()], nombre, { type: 'video/mp4' });
+      if (navigator.canShare?.({ files: [archivo] })) await navigator.share({ files: [archivo], title: leccion.titulo });
+      else descargar();
+    } catch (error) {
+      // Cerrar el menú de compartir no es un error; cualquier otro, se descarga.
+      if ((error as Error).name !== 'AbortError') descargar();
+    } finally {
+      setPreparandoVideo(false);
+    }
+  };
+
   const vistasValidas = vistas.filter((id) => LECCIONES.some((l) => l.id === id)).length;
 
   return (
@@ -103,6 +130,15 @@ export default function Tactica() {
                 <ArrowRight size={16} className="shrink-0" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={compartirVideo}
+              disabled={preparandoVideo}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-colors bg-white/5 text-white/70 hover:text-white hover:bg-white/10 disabled:opacity-60"
+            >
+              <Film size={16} />
+              {preparandoVideo ? 'Preparando…' : 'Compartir video'}
+            </button>
             <button
               type="button"
               onClick={copiarEnlace}

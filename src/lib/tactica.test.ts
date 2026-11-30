@@ -52,6 +52,12 @@ describe('lecciones de táctica', () => {
     expect(encimadas).toEqual([]);
   });
 
+  it('tienen su video para compartir (se generan con npm run videos:tactica)', () => {
+    const videos = Object.keys(import.meta.glob('../../public/videos/tactica/*.mp4'));
+    const sinVideo = LECCIONES.filter(l => !videos.some(v => v.endsWith(`/${l.id}.mp4`))).map(l => l.id);
+    expect(sinVideo).toEqual([]);
+  });
+
   it('acumula los movimientos y deja el balón con quien lo recibe', () => {
     const pared = LECCIONES.find(l => l.id === 'pared')!;
     const estados = estadosDe(pared);
