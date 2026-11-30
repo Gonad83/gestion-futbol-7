@@ -10,6 +10,9 @@
  * de --texto. Deja public/audio/tactica/<id>-<paso>.mp3 y anota la duración de
  * cada paso en src/lib/tacticaVoz.json, que es lo que usan la app y los videos.
  * Necesita ffmpeg en el PATH.
+ *
+ * Voz usada hasta ahora: «Vicente Valdés» (voice_id kvojcXIZiE4nwGkkt5YI),
+ * modelo eleven_multilingual_v2, que respeta las pausas <break>.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
