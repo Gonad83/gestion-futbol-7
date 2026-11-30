@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { BIBLIOGRAFIA, LECCIONES, NIVELES, estadosDe, posBalon } from './tactica';
+
+describe('lecciones de táctica', () => {
+  it('tienen identificadores únicos y hay lecciones en todos los niveles', () => {
+    const ids = LECCIONES.map(l => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const nivel of NIVELES) expect(LECCIONES.some(l => l.nivel === nivel.id)).toBe(true);
+  });
+
+  it.each(LECCIONES.map(l => [l.id, l] as const))('%s solo usa fichas que están en la cancha', (_id, leccion) => {
+    const fichas = Object.keys(leccion.inicio);
+    const enCancha = (id: string) => expect(fichas, `ficha ${id}`).toContain(id);
+    const dentro = ([x, y]: [number, number]) => {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(100);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(100);
+    };
+
+    Object.values(leccion.inicio).forEach(dentro);
+    if (typeof leccion.balon === 'string') enCancha(leccion.balon);
+    expect(leccion.pasos.length).toBeGreaterThan(2);
+
+    for (const paso of leccion.pasos) {
+      expect(paso.texto.length).toBeGreaterThan(10);
+      Object.keys(paso.mueve ?? {}).forEach(enCancha);
+      Object.values(paso.mueve ?? {}).forEach(dentro);
+      if (typeof paso.balon === 'string') enCancha(paso.balon);
+      (paso.resalta ?? []).forEach(enCancha);
+      (paso.lineas ?? []).flat().forEach(enCancha);
+    }
+    leccion.fuentes.forEach(f => expect(BIBLIOGRAFIA[f], `fuente ${f}`).toBeDefined());
+  });
+
+  it('nunca deja dos fichas una encima de otra', () => {
+    const encimadas: string[] = [];
+    for (const leccion of LECCIONES) {
+      for (const [i, estado] of estadosDe(leccion).entries()) {
+        const fichas = Object.entries(estado.pos);
+        for (let a = 0; a < fichas.length; a++) {
+          for (let b = a + 1; b < fichas.length; b++) {
+            const [ax, ay] = fichas[a][1];
+            const [bx, by] = fichas[b][1];
+            // En pantalla la cancha es más alta que ancha: x pesa 0,74 de y.
+            const distancia = Math.hypot((ax - bx) * 0.74, ay - by);
+            if (distancia <= 4.6) encimadas.push(`${leccion.id} paso ${i}: ${fichas[a][0]} y ${fichas[b][0]}`);
+          }
+        }
+      }
+    }
+    expect(encimadas).toEqual([]);
+  });
+
+  it('acumula los movimientos y deja el balón con quien lo recibe', () => {
+    const pared = LECCIONES.find(l => l.id === 'pared')!;
+    const estados = estadosDe(pared);
+    expect(estados).toHaveLength(pared.pasos.length + 1);
+    expect(estados[2].balon).toBe('DC');
+    expect(estados[2].pos.DC).toEqual([66, 44]);
+    expect(estados.at(-1)!.balon).toBe('VD');
+    const [x, y] = posBalon(estados.at(-1)!);
+    expect(x).toBeGreaterThan(estados.at(-1)!.pos.VD[0]);
+    expect(y).toBeLessThan(estados.at(-1)!.pos.VD[1]);
+  });
+});

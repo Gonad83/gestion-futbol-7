@@ -1,0 +1,590 @@
+/**
+ * Escuela táctica: lecciones animadas de fútbol 7 sobre una pizarra con fichas.
+ *
+ * Cada lección es una situación inicial y una lista de pasos. Un paso mueve
+ * fichas, pasa el balón o resalta algo, y trae el texto que lo explica.
+ *
+ * Coordenadas: x de 0 (banda izquierda) a 100 (banda derecha); y de 0 (arco
+ * rival, arriba) a 100 (arco propio, abajo). Nuestro equipo ataca hacia arriba.
+ * Nuestras fichas se llaman por su puesto (AR, DI, DD, VI, MC, VD, DC) y las
+ * rivales r1…r7.
+ */
+
+export type Pos = [number, number];
+export type Nivel = 'basico' | 'intermedio' | 'avanzado' | 'posicion';
+
+export interface Paso {
+  texto: string;
+  /** Fichas que se mueven en este paso y a dónde llegan. */
+  mueve?: Record<string, Pos>;
+  /** A quién (o a qué punto) va el balón. */
+  balon?: string | Pos;
+  /** Fichas rodeadas con un anillo. */
+  resalta?: string[];
+  /** Líneas entre fichas: triángulos, líneas defensivas, opciones de pase. */
+  lineas?: [string, string][];
+  /** Zonas sombreadas: [x, y, ancho, alto]. */
+  zonas?: [number, number, number, number][];
+}
+
+export interface Leccion {
+  id: string;
+  nivel: Nivel;
+  titulo: string;
+  resumen: string;
+  inicio: Record<string, Pos>;
+  balon: string | Pos;
+  pasos: Paso[];
+  claves: string[];
+  /** Claves de BIBLIOGRAFIA donde se profundiza el tema. */
+  fuentes: string[];
+}
+
+export interface Estado {
+  pos: Record<string, Pos>;
+  balon: string | Pos;
+}
+
+export const esRival = (id: string) => id.startsWith('r');
+
+/** Estado de la pizarra antes del paso 0 y después de cada paso. */
+export function estadosDe(leccion: Leccion): Estado[] {
+  const estados: Estado[] = [{ pos: { ...leccion.inicio }, balon: leccion.balon }];
+  for (const paso of leccion.pasos) {
+    const previo = estados[estados.length - 1];
+    estados.push({ pos: { ...previo.pos, ...paso.mueve }, balon: paso.balon ?? previo.balon });
+  }
+  return estados;
+}
+
+/** Dónde se dibuja el balón: en el punto indicado o al pie de quien lo tiene. */
+export function posBalon(estado: Estado): Pos {
+  if (typeof estado.balon !== 'string') return estado.balon;
+  const [x, y] = estado.pos[estado.balon];
+  return [Math.min(98, x + 3.4), Math.max(1.5, Math.min(98.5, y + (esRival(estado.balon) ? 2.6 : -2.6)))];
+}
+
+export const NIVELES: { id: Nivel; nombre: string; color: string; bajada: string }[] = [
+  { id: 'basico', nombre: 'Básico', color: '#44f3a9', bajada: 'Lo que todo el equipo tiene que saber' },
+  { id: 'intermedio', nombre: 'Intermedio', color: '#9acbff', bajada: 'Jugar como equipo con y sin balón' },
+  { id: 'avanzado', nombre: 'Avanzado', color: '#ffd08b', bajada: 'Presión, rotaciones y ventajas' },
+  { id: 'posicion', nombre: 'Por posición', color: '#c4b5fd', bajada: 'Qué hace cada puesto' },
+];
+
+export const BIBLIOGRAFIA: Record<string, { cita: string; aporta: string; url: string }> = {
+  wanceulen: {
+    cita: 'Wanceulen Moreno, J. F., Wanceulen Moreno, A. y Wanceulen Ferrer, A. (2013). Los sistemas de juego en fútbol 7. Wanceulen Editorial.',
+    aporta: 'Los sistemas 1-3-2-1, 1-2-3-1 y 1-3-1-2 y las funciones de cada línea.',
+    url: 'https://colectivo.uloyola.es/Record/ELB63357/Description',
+  },
+  entrenador: {
+    cita: 'López Guerrero, J. y Blanco Flores, J. M. (2023). Libro del entrenador de fútbol 7: guía total para empezar desde cero tu táctica.',
+    aporta: 'Sistemas de juego y organización del equipo en fútbol 7.',
+    url: 'https://www.amazon.es/dp/B0CR8KZDPV',
+  },
+  arda: {
+    cita: 'Ardá, T. y Casal, C. (2003). Metodología de la enseñanza del fútbol. Paidotribo.',
+    aporta: 'El 1-2-3-1 como sistema que mejor favorece un juego ofensivo y de toque en fútbol 7.',
+    url: 'https://efdeportes.com/efd155/transferencia-del-futbol-7-al-futbol-11.htm',
+  },
+  futsat: {
+    cita: 'Costa, I., Garganta, J., Greco, P. y Mesquita, I. Principios tácticos fundamentales del fútbol (sistema FUT-SAT).',
+    aporta: 'Penetración, cobertura ofensiva, movilidad, espacio y unidad; contención, cobertura defensiva, equilibrio y concentración.',
+    url: 'https://revistas.udea.edu.co/index.php/educacionfisicaydeporte/article/download/21945/20782967?inline=1',
+  },
+  ussoccer: {
+    cita: 'U.S. Soccer. Player Development Initiatives: formaciones 7v7.',
+    aporta: 'El 2-3-1 como forma base y lo que aprende cada puesto.',
+    url: 'https://www.ussoccer.com/us-way/player-development/game/formations/u9-u10-7v7',
+  },
+  coachingmanual: {
+    cita: 'The Coaching Manual. Coaching Attacking Principles in a 7v7: Playing Out From The Back.',
+    aporta: 'Salida de balón desde el arquero y juego por líneas.',
+    url: 'https://aysounited.thecoachingmanual.com/Content/8360',
+  },
+};
+
+/** 1-2-3-1 en su forma base. */
+const BASE: Record<string, Pos> = {
+  AR: [50, 93], DI: [32, 78], DD: [68, 78], VI: [14, 58], MC: [50, 62], VD: [86, 58], DC: [50, 34],
+};
+
+export const LECCIONES: Leccion[] = [
+  // ───────────────────────────── BÁSICO ─────────────────────────────
+  {
+    id: 'sistema',
+    nivel: 'basico',
+    titulo: 'El 1-2-3-1: quién es quién',
+    resumen: 'La forma del equipo y los triángulos que la sostienen.',
+    inicio: { ...BASE },
+    balon: 'AR',
+    pasos: [
+      { texto: 'Jugamos 1-2-3-1: un arquero, dos defensas, tres volantes y un delantero. Es el sistema más equilibrado del fútbol 7.' },
+      { texto: 'Arquero y dos defensas son la base: cuidan el arco y son los primeros en iniciar el juego.', resalta: ['AR', 'DI', 'DD'], lineas: [['AR', 'DI'], ['AR', 'DD'], ['DI', 'DD']] },
+      { texto: 'Tres volantes son el motor: el medio centro ordena por dentro y los dos de banda suben y bajan por su carril.', resalta: ['VI', 'MC', 'VD'], lineas: [['VI', 'MC'], ['MC', 'VD']] },
+      { texto: 'El delantero es la referencia arriba: fija a los defensas rivales, aguanta el balón y define.', resalta: ['DC'] },
+      {
+        texto: 'Mira los triángulos: cada jugador tiene siempre dos compañeros cerca. Si mantenemos esta forma, siempre hay un pase fácil.',
+        lineas: [['DI', 'VI'], ['VI', 'MC'], ['MC', 'DI'], ['DD', 'VD'], ['VD', 'MC'], ['MC', 'DD'], ['VI', 'DC'], ['DC', 'VD'], ['MC', 'DC']],
+      },
+    ],
+    claves: ['Cada puesto tiene una zona: no vamos todos detrás del balón.', 'La forma del equipo crea triángulos, y los triángulos crean pases.'],
+    fuentes: ['wanceulen', 'arda', 'ussoccer'],
+  },
+  {
+    id: 'amplitud',
+    nivel: 'basico',
+    titulo: 'Amplitud y profundidad',
+    resumen: 'Con balón, cancha grande; sin balón, cancha chica.',
+    inicio: { AR: [50, 93], DI: [40, 80], DD: [60, 80], VI: [30, 68], MC: [50, 70], VD: [70, 68], DC: [50, 56] },
+    balon: 'DI',
+    pasos: [
+      { texto: 'Recuperamos el balón estando todos juntos. Así de apretados no hay espacio para jugar.' },
+      { texto: 'Amplitud: los volantes de banda pisan la raya. Estiran a la defensa rival hacia los costados.', mueve: { VI: [7, 54], VD: [93, 54] }, zonas: [[0, 34, 15, 40], [85, 34, 15, 40]] },
+      { texto: 'Profundidad: el delantero se aleja lo más arriba que puede. Ahora el rival tiene que cuidar toda la cancha.', mueve: { DC: [50, 22] }, zonas: [[30, 8, 40, 24]] },
+      { texto: 'Los defensas se abren y el medio centro aparece libre por dentro. Cancha grande para atacar.', mueve: { DI: [26, 78], DD: [74, 78], MC: [50, 58] }, lineas: [['DI', 'MC'], ['DD', 'MC'], ['MC', 'VI'], ['MC', 'VD'], ['MC', 'DC']] },
+      { texto: 'Regla de oro: con balón, cancha grande. Sin balón, cancha chica.' },
+    ],
+    claves: ['Los de banda dan el ancho; el delantero da el largo.', 'Abrirse no es alejarse del juego: es crear el espacio para el compañero.'],
+    fuentes: ['futsat', 'wanceulen'],
+  },
+  {
+    id: 'apoyos',
+    nivel: 'basico',
+    titulo: 'Pasar y moverse',
+    resumen: 'El que tiene el balón necesita tres opciones de pase.',
+    inicio: { ...BASE, VI: [12, 56], VD: [88, 56], r4: [18, 46], r5: [50, 52], r6: [82, 46] },
+    balon: 'MC',
+    pasos: [
+      { texto: 'El medio centro tiene el balón y un rival se le viene encima. Solo, la pierde.', mueve: { r5: [50, 57] }, resalta: ['MC'] },
+      { texto: 'Apoyos: un compañero se ofrece por cada lado y otro por detrás. Siempre tres opciones de pase.', mueve: { VI: [26, 62], VD: [74, 62], DI: [38, 75] }, lineas: [['MC', 'VI'], ['MC', 'VD'], ['MC', 'DI']] },
+      { texto: 'Pase al libre y a moverse: quien pasa no se queda mirando, busca un espacio nuevo.', balon: 'VD', mueve: { MC: [60, 49] } },
+      { texto: 'El balón vuelve a circular y el triángulo se arma otra vez, más arriba.', balon: 'MC', mueve: { VD: [90, 43], DC: [42, 30] }, lineas: [['MC', 'VD'], ['MC', 'DC'], ['VD', 'DC']] },
+    ],
+    claves: ['Ofrecerse a los lados del rival, nunca escondido detrás de él.', 'Después de pasar, moverse: el pase no termina la jugada.'],
+    fuentes: ['futsat', 'entrenador'],
+  },
+  {
+    id: 'pared',
+    nivel: 'basico',
+    titulo: 'La pared',
+    resumen: 'Dos pases para eliminar a un rival.',
+    inicio: { ...BASE, VD: [82, 56], DC: [60, 38], MC: [54, 62], r1: [50, 5], r2: [78, 46], r3: [56, 32] },
+    balon: 'VD',
+    pasos: [
+      { texto: 'El volante encara a su marcador. El uno contra uno es difícil: mejor usar a un compañero.' },
+      { texto: 'Pase firme al delantero, que se acerca a recibir.', mueve: { DC: [66, 44] }, balon: 'DC' },
+      { texto: 'Y sin parar, corre a la espalda del defensa.', mueve: { VD: [89, 38], r2: [76, 44] } },
+      { texto: 'El delantero devuelve de primera al espacio. Eso es la pared: dos pases y un rival eliminado.', balon: 'VD', mueve: { VD: [87, 30] } },
+      { texto: 'El volante queda de frente al arco para centrar o tirar.', mueve: { VD: [74, 18], DC: [54, 16], r3: [60, 20] } },
+    ],
+    claves: ['Pasar y correr al espacio en el mismo movimiento.', 'El que hace de pared juega de primera.'],
+    fuentes: ['futsat', 'entrenador'],
+  },
+  {
+    id: 'bascular',
+    nivel: 'basico',
+    titulo: 'Defender juntos: bascular',
+    resumen: 'El bloque compacto se desliza hacia el lado del balón.',
+    inicio: {
+      AR: [50, 93], DI: [40, 78], DD: [60, 78], VI: [26, 64], MC: [50, 66], VD: [74, 64], DC: [50, 52],
+      r1: [50, 7], r2: [36, 32], r3: [64, 32], r4: [12, 48], r5: [50, 42], r6: [88, 48], r7: [50, 72],
+    },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Sin balón nos juntamos: líneas cerca una de otra y sin huecos por dentro. El rival puede tener la pelota lejos del arco.', zonas: [[22, 48, 56, 34]] },
+      {
+        texto: 'El balón va a una banda y todo el equipo se desliza hacia ese lado, como atados por una cuerda. Eso es bascular.',
+        balon: 'r4',
+        mueve: { VI: [16, 58], MC: [38, 64], VD: [60, 62], DI: [30, 76], DD: [50, 78], DC: [38, 51], AR: [46, 93] },
+      },
+      { texto: 'El lado lejano se deja libre a propósito: un pase largo hasta allá nos da tiempo de llegar.', resalta: ['r6'], zonas: [[72, 36, 28, 32]] },
+      {
+        texto: 'Cambian de lado y volvemos a deslizarnos todos juntos hacia la otra banda.',
+        balon: 'r6',
+        mueve: { VD: [84, 58], MC: [62, 64], VI: [40, 62], DD: [70, 76], DI: [50, 78], DC: [62, 51], AR: [54, 93] },
+      },
+      { texto: 'Se mueve el equipo entero, no un jugador solo. Si uno se queda, aparece el hueco.' },
+    ],
+    claves: ['Cerca del balón apretamos; lejos del balón cerramos hacia adentro.', 'Primero se protege el centro: por ahí están los goles.'],
+    fuentes: ['futsat', 'wanceulen'],
+  },
+  {
+    id: 'cobertura',
+    nivel: 'basico',
+    titulo: 'Presión, cobertura y permuta',
+    resumen: 'Uno sale, otro cubre, y si lo pasan se cambian los puestos.',
+    inicio: { AR: [48, 93], DI: [32, 76], DD: [56, 78], VI: [24, 62], MC: [44, 64], VD: [70, 62], DC: [50, 48], r4: [20, 50], r7: [48, 70] },
+    balon: 'r4',
+    pasos: [
+      { texto: 'El rival avanza por nuestra banda. ¿Quién sale?', resalta: ['r4'] },
+      { texto: 'Presión: el más cercano sale a taparlo, de lado, llevándolo hacia la raya. No se tira al suelo.', mueve: { VI: [22, 56] }, resalta: ['VI'] },
+      { texto: 'Cobertura: un compañero se ubica detrás, en diagonal, por si lo pasan.', mueve: { DI: [27, 68] }, lineas: [['VI', 'DI']], resalta: ['DI'] },
+      { texto: 'El rival supera al primero…', mueve: { r4: [15, 60] } },
+      { texto: '…la cobertura sale a presionar y el superado corre a ocupar su lugar atrás. Eso es la permuta.', mueve: { DI: [19, 65], VI: [30, 74] }, resalta: ['DI', 'VI'] },
+      { texto: 'El resto cierra hacia adentro para mantener el equilibrio: nadie queda solo contra dos.', mueve: { DD: [48, 78], MC: [38, 68], VD: [60, 64] } },
+    ],
+    claves: ['Nunca salen dos al mismo rival.', 'El superado no reclama ni camina: corre a cubrir a quien lo cubrió.'],
+    fuentes: ['futsat'],
+  },
+
+  // ─────────────────────────── INTERMEDIO ───────────────────────────
+  {
+    id: 'salida',
+    nivel: 'intermedio',
+    titulo: 'Salida de balón',
+    resumen: 'Salir jugando desde el arquero con superioridad.',
+    inicio: {
+      AR: [50, 93], DI: [38, 80], DD: [62, 80], VI: [16, 60], MC: [50, 66], VD: [86, 60], DC: [50, 34],
+      r1: [50, 5], r2: [38, 28], r3: [62, 28], r4: [22, 54], r5: [50, 56], r6: [70, 54], r7: [50, 76],
+    },
+    balon: 'AR',
+    pasos: [
+      { texto: 'Saque de arco. El rival deja un delantero arriba para presionar.', resalta: ['r7'] },
+      { texto: 'Los defensas se abren a los costados y el medio centro se muestra por dentro. Con el arquero somos cuatro contra uno.', mueve: { DI: [14, 84], DD: [86, 84], MC: [50, 70] }, lineas: [['AR', 'DI'], ['AR', 'DD'], ['AR', 'MC']] },
+      { texto: 'El arquero juega al defensa libre. El delantero rival salta a presionarlo.', balon: 'DI', mueve: { r7: [26, 80] } },
+      { texto: 'Detrás del que presiona siempre queda alguien libre: pase por dentro al medio centro.', balon: 'MC', mueve: { MC: [44, 70] } },
+      { texto: 'El medio centro gira y abre al volante de la banda contraria, que ya ganó altura. Primera línea superada.', balon: 'VD', mueve: { VD: [88, 48], DC: [54, 28] } },
+      { texto: 'Si el rival presiona con muchos, balón largo al delantero y a ganar el rebote. Salir jugando es una opción, no una obligación.' },
+    ],
+    claves: ['Abrirse antes de que el arquero tenga el balón, no después.', 'Recibir perfilado: de lado, viendo la cancha.', 'Si no hay pase claro, largo y a pelear la segunda pelota.'],
+    fuentes: ['coachingmanual', 'ussoccer'],
+  },
+  {
+    id: 'tercer-hombre',
+    nivel: 'intermedio',
+    titulo: 'El tercer hombre',
+    resumen: 'Usar a un compañero para llegar al que está marcado.',
+    inicio: {
+      AR: [50, 93], DI: [32, 78], DD: [66, 74], VI: [14, 50], MC: [50, 60], VD: [86, 54], DC: [52, 36],
+      r1: [50, 5], r2: [30, 30], r3: [54, 30], r4: [20, 44], r5: [50, 55], r6: [80, 48], r7: [44, 70],
+    },
+    balon: 'DD',
+    pasos: [
+      { texto: 'El medio centro está marcado de cerca: el pase directo a él es peligroso.', resalta: ['MC', 'r5'] },
+      { texto: 'Pase al delantero, que baja a recibir de espaldas y se lleva la atención.', mueve: { DC: [56, 46], r3: [58, 40], r5: [54, 52] }, balon: 'DC' },
+      { texto: 'El delantero deja de primera para el medio centro, que llega de frente. Él es el tercer hombre.', mueve: { MC: [42, 54] }, balon: 'MC' },
+      { texto: 'De frente y sin marca, filtra al volante que rompe por el hueco que dejó el defensa.', mueve: { VI: [28, 24] }, balon: 'VI' },
+      { texto: 'La idea: si no puedes dársela a quien quieres, usa a otro para llegar a él.' },
+    ],
+    claves: ['El que recibe de espaldas juega fácil y de cara.', 'El tercer hombre se mueve antes del primer pase, no después.'],
+    fuentes: ['futsat', 'coachingmanual'],
+  },
+  {
+    id: 'cambio-orientacion',
+    nivel: 'intermedio',
+    titulo: 'Cambio de orientación',
+    resumen: 'Atacar por el lado donde hay menos rivales.',
+    inicio: {
+      AR: [50, 93], DI: [28, 66], DD: [64, 70], VI: [12, 46], MC: [42, 56], VD: [90, 50], DC: [40, 28],
+      r1: [50, 5], r2: [24, 34], r3: [46, 26], r4: [14, 40], r5: [32, 48], r6: [58, 44], r7: [46, 72],
+    },
+    balon: 'VI',
+    pasos: [
+      { texto: 'Atacamos por la izquierda y el rival junta a casi todos en ese lado.', zonas: [[2, 22, 46, 32]] },
+      { texto: 'No hay que forzar: pase atrás de seguridad al defensa.', balon: 'DI' },
+      { texto: 'Rápido al medio centro, que se perfila mirando hacia el otro lado.', balon: 'MC', mueve: { MC: [48, 58] } },
+      { texto: 'Cambio de orientación: pase largo al volante que esperaba abierto en la banda contraria.', balon: 'VD', mueve: { VD: [90, 40] }, zonas: [[70, 18, 28, 40]] },
+      { texto: 'El rival tiene que correr toda la cancha y nosotros atacamos con ventaja. El balón viaja más rápido que cualquier jugador.', mueve: { VD: [84, 24], DC: [54, 18], r6: [74, 34], r3: [58, 24] } },
+    ],
+    claves: ['El volante del lado contrario se queda abierto aunque no le llegue el balón.', 'Pocos toques: cada toque de más le da tiempo al rival de llegar.'],
+    fuentes: ['futsat', 'wanceulen'],
+  },
+  {
+    id: 'doblar',
+    nivel: 'intermedio',
+    titulo: 'Dos contra uno por banda',
+    resumen: 'El defensa dobla por fuera para crear superioridad.',
+    inicio: {
+      AR: [50, 93], DI: [34, 74], DD: [72, 66], VI: [16, 46], MC: [54, 56], VD: [80, 50], DC: [52, 28],
+      r1: [50, 5], r2: [40, 24], r3: [56, 22], r5: [46, 46], r6: [80, 40],
+    },
+    balon: 'VD',
+    pasos: [
+      { texto: 'Volante contra su marcador: uno contra uno.' },
+      { texto: 'El defensa pasa por fuera a toda velocidad: eso es doblar. Ahora somos dos contra uno.', mueve: { DD: [93, 46] }, resalta: ['DD'] },
+      { texto: 'El volante conduce hacia adentro y se lleva al defensor con él.', mueve: { VD: [72, 44], r6: [77, 39] } },
+      { texto: 'Pase al que dobló, libre por la banda.', mueve: { DD: [93, 30] }, balon: 'DD' },
+      { texto: 'Llega al fondo mientras el delantero y el volante entran al área.', mueve: { DD: [88, 14], DC: [56, 12], VD: [64, 22], r3: [61, 8] } },
+      { texto: 'Pase atrás para el que llega de frente. Y ojo: el medio centro se quedó cubriendo el hueco del defensa que subió.', balon: 'VD', mueve: { MC: [66, 60] }, resalta: ['MC'] },
+    ],
+    claves: ['El que conduce elige: si el rival lo sigue, pasa; si se va con el otro, encara.', 'Cuando un defensa sube, alguien se queda.'],
+    fuentes: ['futsat', 'entrenador'],
+  },
+  {
+    id: 'relevos',
+    nivel: 'intermedio',
+    titulo: 'Relevos y vigilancias',
+    resumen: 'Si uno sube, otro ocupa su lugar.',
+    inicio: {
+      AR: [50, 93], DI: [32, 70], DD: [70, 66], VI: [12, 48], MC: [50, 54], VD: [88, 46], DC: [50, 26],
+      r4: [26, 42], r5: [56, 42], r7: [44, 62],
+    },
+    balon: 'DD',
+    pasos: [
+      { texto: 'El defensa derecho tiene espacio por delante para subir con el balón.' },
+      { texto: 'Sube al ataque. Detrás suyo queda un hueco.', mueve: { DD: [78, 44], VD: [88, 30] }, zonas: [[56, 58, 38, 24]] },
+      { texto: 'Relevo: el medio centro baja a ocupar ese puesto. Nadie tiene que avisar: si uno sube, otro baja.', mueve: { MC: [64, 66] }, resalta: ['MC'] },
+      { texto: 'El volante del lado contrario cierra hacia adentro para tapar el medio.', mueve: { VI: [36, 52] }, resalta: ['VI'] },
+      { texto: 'Vigilancia: el otro defensa y el que relevó marcan de cerca al delantero rival aunque estemos atacando. Si perdemos el balón, ya estamos ordenados.', mueve: { DI: [40, 67] }, lineas: [['DI', 'MC']], resalta: ['r7'] },
+      { texto: 'Cuando la jugada termina, cada uno vuelve a su puesto.' },
+    ],
+    claves: ['El relevo lo hace el más cercano al hueco, sin esperar orden.', 'Atacamos con cinco, pero siempre quedan dos mirando al delantero rival.'],
+    fuentes: ['futsat', 'wanceulen'],
+  },
+  {
+    id: 'tras-perdida',
+    nivel: 'intermedio',
+    titulo: 'Tras la pérdida: 5 segundos',
+    resumen: 'Presionar de inmediato o replegar todos juntos.',
+    inicio: {
+      AR: [50, 86], DI: [38, 64], DD: [68, 58], VI: [24, 36], MC: [56, 44], VD: [78, 32], DC: [54, 22],
+      r1: [50, 5], r2: [73, 27], r3: [52, 16], r4: [16, 30], r5: [46, 36], r6: [86, 46], r7: [50, 54],
+    },
+    balon: 'VD',
+    pasos: [
+      { texto: 'Perdemos el balón arriba. Los próximos segundos deciden todo.', balon: 'r2' },
+      { texto: 'Regla de los 5 segundos: los tres más cercanos presionan de inmediato. El rival recién la recuperó y todavía está desordenado.', mueve: { VD: [77, 31], DC: [65, 22], MC: [63, 34] }, lineas: [['VD', 'DC'], ['DC', 'MC'], ['MC', 'VD']] },
+      { texto: 'Los de atrás achican hacia adelante y se pegan a los que pueden recibir.', mueve: { DD: [80, 49], DI: [46, 58], VI: [38, 36] } },
+      { texto: 'Si el rival logra salir de la presión, no seguimos corriendo detrás del balón…', balon: 'r4' },
+      {
+        texto: '…repliegue: todos corren hacia el propio arco y por dentro. Primero se cierra el centro, y otra vez bloque compacto.',
+        mueve: { VI: [24, 62], MC: [50, 66], VD: [74, 62], DC: [50, 48], DI: [40, 78], DD: [60, 78], AR: [50, 93], r4: [16, 44] },
+      },
+    ],
+    claves: ['Presiona el que la perdió y los dos más cercanos; el resto se ordena.', 'Se repliega corriendo, no trotando: el que llega tarde deja al equipo con uno menos.'],
+    fuentes: ['futsat'],
+  },
+
+  // ──────────────────────────── AVANZADO ────────────────────────────
+  {
+    id: 'presion-alta',
+    nivel: 'avanzado',
+    titulo: 'Presión alta al saque de arco',
+    resumen: 'Dejar un pase libre a propósito y saltar todos a la vez.',
+    inicio: {
+      AR: [50, 88], DI: [40, 64], DD: [60, 64], VI: [24, 40], MC: [50, 44], VD: [76, 40], DC: [50, 24],
+      r1: [50, 6], r2: [22, 14], r3: [78, 14], r4: [10, 36], r5: [50, 30], r6: [90, 36], r7: [50, 58],
+    },
+    balon: 'r1',
+    pasos: [
+      { texto: 'Saque de arco rival. Los esperamos armados y dejamos libre a un defensa a propósito: es la trampa.', resalta: ['r2'] },
+      { texto: 'Gatillo: apenas el arquero pasa, salimos. El delantero corre en curva tapando la vuelta hacia el otro lado.', balon: 'r2', mueve: { DC: [36, 13] } },
+      { texto: 'El volante de ese lado salta a su marca y el medio centro se pega al medio rival. Todas las salidas cortas quedan tapadas.', mueve: { VI: [15, 31], MC: [45, 34] } },
+      { texto: 'El equipo entero acompaña: defensas a mitad de cancha y arquero adelantado. Si uno no sube, la presión se rompe.', mueve: { VD: [64, 36], DI: [32, 52], DD: [54, 54], AR: [50, 76] } },
+      { texto: 'Al rival le queda la raya o reventarla. Otros gatillos para saltar: pase atrás, mal control, jugador de espaldas.', zonas: [[2, 4, 34, 38]] },
+      { texto: 'Pase forzado y robo. Recuperar cerca del arco rival es la mejor jugada de ataque que existe.', balon: 'VI' },
+    ],
+    claves: ['Se presiona en equipo o no se presiona.', 'El delantero no corre al balón: corre a cerrar un lado.', 'Presión alta cuesta piernas: se hace por momentos, no todo el partido.'],
+    fuentes: ['futsat', 'coachingmanual'],
+  },
+  {
+    id: 'rotaciones',
+    nivel: 'avanzado',
+    titulo: 'Rotaciones: uno sale, otro entra',
+    resumen: 'El delantero arrastra a su marca y un volante ataca el hueco.',
+    inicio: {
+      AR: [50, 93], DI: [32, 76], DD: [68, 76], VI: [14, 48], MC: [50, 58], VD: [86, 48], DC: [54, 30],
+      r1: [50, 5], r2: [36, 24], r3: [56, 25], r4: [20, 42], r5: [42, 50], r6: [80, 42],
+    },
+    balon: 'MC',
+    pasos: [
+      { texto: 'El delantero tiene a un defensa encima. Si se queda quieto, no la toca.', resalta: ['DC', 'r3'] },
+      { texto: 'Baja a pedirla al pie y arrastra a su marcador. Deja un hueco a su espalda.', mueve: { DC: [53, 44], r3: [55, 38] }, zonas: [[44, 10, 32, 20]] },
+      { texto: 'El volante derecho ataca ese hueco en diagonal, a la espalda de todos.', mueve: { VD: [66, 24] } },
+      { texto: 'Pase filtrado del medio centro al espacio.', balon: 'VD', mueve: { VD: [60, 15] } },
+      { texto: 'Y la rotación se completa: el delantero ocupa la banda que quedó vacía. Cambian los puestos, pero la forma del equipo se mantiene.', mueve: { DC: [88, 47] } },
+    ],
+    claves: ['Un movimiento es para recibir; el otro es para que reciba un compañero.', 'Todo puesto que queda vacío lo ocupa alguien.'],
+    fuentes: ['futsat', 'wanceulen'],
+  },
+  {
+    id: 'atraer',
+    nivel: 'avanzado',
+    titulo: 'Atraer para liberar',
+    resumen: 'Juntar rivales por dentro para salir por fuera.',
+    inicio: {
+      AR: [50, 93], DI: [30, 72], DD: [70, 72], VI: [10, 50], MC: [50, 60], VD: [90, 50], DC: [50, 30],
+      r1: [50, 5], r2: [38, 24], r3: [60, 24], r4: [24, 50], r5: [50, 48], r6: [76, 50], r7: [56, 70],
+    },
+    balon: 'DI',
+    pasos: [
+      { texto: 'El rival nos espera ordenado en bloque. Así no hay huecos: hay que moverlo.' },
+      { texto: 'Pase corto por dentro al medio centro y el rival se cierra sobre él.', balon: 'MC', mueve: { r4: [36, 54], r6: [64, 54], r5: [50, 54] } },
+      { texto: 'Devuelve de cara. No fue un pase inútil: ya juntamos rivales en el centro.', balon: 'DD' },
+      { texto: 'Y ahora sí, afuera: el volante quedó solo en la banda.', balon: 'VD', mueve: { VD: [90, 42] } },
+      { texto: 'Atraer para liberar: llevar el balón a un lado para atacar por el otro. Paciencia con el balón, velocidad al encontrar el hueco.', mueve: { VD: [84, 26], DC: [54, 18], r6: [76, 40] } },
+    ],
+    claves: ['Un pase atrás o al medio también hace avanzar al equipo.', 'Ocupar los tres carriles a distintas alturas: nadie en la misma línea de pase.'],
+    fuentes: ['arda', 'futsat'],
+  },
+  {
+    id: 'contraataque',
+    nivel: 'avanzado',
+    titulo: 'Contraataque',
+    resumen: 'Robar y llegar al arco en pocos pases.',
+    inicio: {
+      AR: [50, 93], DI: [40, 80], DD: [60, 80], VI: [26, 68], MC: [46, 70], VD: [74, 68], DC: [50, 52],
+      r1: [50, 8], r2: [36, 42], r3: [62, 42], r4: [14, 58], r5: [52, 62], r6: [84, 58], r7: [52, 76],
+    },
+    balon: 'r4',
+    pasos: [
+      { texto: 'El rival ataca con casi todos. Detrás de ellos hay mucho espacio.', zonas: [[10, 12, 80, 28]] },
+      { texto: 'El medio centro corta el pase hacia adentro.', balon: 'MC', mueve: { MC: [38, 64] } },
+      { texto: 'El primer pase siempre es hacia adelante: al delantero, que la aguanta de espaldas.', balon: 'DC', mueve: { VI: [18, 53], VD: [84, 52] } },
+      { texto: 'Los volantes salen disparados por las bandas y el delantero descarga hacia el que va lanzado.', balon: 'VD', mueve: { VD: [84, 32], VI: [18, 34], DC: [52, 40] } },
+      { texto: 'Tres contra dos: conducir hacia un defensa y obligarlo a decidir.', mueve: { VD: [72, 20], r3: [68, 24], DC: [50, 20], VI: [30, 18], r2: [44, 22] } },
+      { texto: 'Pase al libre y definición. Menos de diez segundos, pocos toques. Los defensas no subieron: se quedaron vigilando.', balon: 'VI', resalta: ['DI', 'DD'] },
+    ],
+    claves: ['El primer pase tras recuperar va hacia adelante.', 'Se corre por carriles distintos: uno por cada banda y uno por el medio.'],
+    fuentes: ['futsat', 'entrenador'],
+  },
+  {
+    id: 'inferioridad',
+    nivel: 'avanzado',
+    titulo: 'Defender con uno menos',
+    resumen: 'Temporizar hasta que lleguen los compañeros.',
+    inicio: {
+      AR: [50, 93], DI: [40, 68], DD: [60, 68], MC: [52, 34], VI: [20, 30], VD: [80, 30], DC: [50, 16],
+      r4: [24, 46], r5: [50, 50], r6: [76, 46],
+    },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Nos pillan mal parados: tres rivales contra nuestros dos defensas.' },
+      { texto: 'No salir a quitar: retroceder juntos y por dentro, protegiendo el centro. Eso es temporizar.', mueve: { r5: [50, 60], r4: [22, 56], r6: [78, 56], DI: [42, 77], DD: [58, 77] }, lineas: [['DI', 'DD']] },
+      { texto: 'Cada segundo que ganamos, los compañeros vuelven corriendo.', mueve: { MC: [50, 52], VI: [26, 50], VD: [76, 48] } },
+      { texto: 'Les regalamos el pase a la banda: desde ahí el ángulo de tiro es peor.', balon: 'r6', mueve: { r6: [84, 66], DD: [72, 76], DI: [52, 79], AR: [55, 92] } },
+      { texto: 'Llegó la ayuda: volvemos a ser más, y recién ahora se presiona.', mueve: { VD: [82, 60], MC: [56, 68], VI: [38, 66] } },
+    ],
+    claves: ['Con uno menos no se va al balón: se gana tiempo.', 'El que temporiza retrocede de lado, nunca de espaldas ni parado de frente.'],
+    fuentes: ['futsat'],
+  },
+  {
+    id: 'corner',
+    nivel: 'avanzado',
+    titulo: 'Córner a favor',
+    resumen: 'Cada uno con su zona y un movimiento para soltarse.',
+    inicio: {
+      AR: [50, 86], DI: [50, 54], DD: [64, 28], VI: [36, 17], MC: [48, 24], DC: [58, 12], VD: [94, 5],
+      r1: [50, 4], r2: [46, 9], r3: [59, 7], r4: [41, 13], r5: [50, 18], r6: [66, 16], r7: [50, 40],
+    },
+    balon: 'VD',
+    pasos: [
+      { texto: 'Córner a favor. Cada uno sabe su zona antes de que salga el centro.' },
+      { texto: 'Movimientos cruzados para soltarse de la marca: uno al primer palo, otro al segundo y otro al punto penal.', mueve: { DC: [64, 7], VI: [40, 6], MC: [51, 13], r3: [59, 4], r4: [36, 10] } },
+      { texto: 'Uno queda en la frontal para el rebote y otro atrás, vigilando al delantero rival.', resalta: ['DD', 'DI'], lineas: [['DI', 'r7']] },
+      { texto: 'Centro al punto penal, al que llega en carrera.', balon: 'MC' },
+      { texto: 'En contra es lo mismo al revés: cada uno con su marca, uno en el primer palo y el delantero arriba para la contra.' },
+    ],
+    claves: ['Se ataca el balón en carrera, no esperándolo parado.', 'Nunca todos al área: uno al rebote y uno de seguro atrás.'],
+    fuentes: ['entrenador'],
+  },
+
+  // ────────────────────────── POR POSICIÓN ──────────────────────────
+  {
+    id: 'pos-arquero',
+    nivel: 'posicion',
+    titulo: 'Arquero',
+    resumen: 'El primero que ataca y el último que defiende.',
+    inicio: { ...BASE, r4: [14, 34], r7: [50, 48] },
+    balon: 'MC',
+    pasos: [
+      { texto: 'Arquero: eres el primero que ataca y el último que defiende.', resalta: ['AR'] },
+      {
+        texto: 'Cuando el equipo sube, tú también: adelantado, al borde del área, listo para cortar las pelotas largas.',
+        mueve: { DI: [32, 60], DD: [68, 60], MC: [50, 44], VI: [14, 40], VD: [86, 40], DC: [50, 22], AR: [50, 80], r7: [50, 54], r4: [16, 48] },
+        resalta: ['AR'],
+      },
+      {
+        texto: 'Balón en una banda: te mueves hacia ese palo, siempre en la línea entre el balón y el centro del arco.',
+        balon: 'r4',
+        mueve: { r4: [12, 70], DI: [24, 76], DD: [52, 80], MC: [38, 68], VI: [20, 62], VD: [66, 64], DC: [46, 48], AR: [43, 92], r7: [46, 74] },
+      },
+      {
+        texto: 'Con el balón en tus pies eres un jugador más: te ofreces detrás de los defensas para que siempre tengan un pase atrás.',
+        balon: 'DI',
+        mueve: { DI: [16, 82], DD: [82, 82], AR: [50, 90], r4: [14, 60], r7: [36, 74] },
+        lineas: [['DI', 'AR'], ['AR', 'DD']],
+      },
+      { texto: 'Y habla: tú ves toda la cancha. «Solo», «te vienen», «salimos». Un arquero callado es medio arquero.' },
+    ],
+    claves: ['Posición según el balón: ni clavado en la línea ni regalado.', 'Saque rápido al compañero libre cuando el rival está desordenado.'],
+    fuentes: ['coachingmanual', 'ussoccer'],
+  },
+  {
+    id: 'pos-defensas',
+    nivel: 'posicion',
+    titulo: 'Defensas',
+    resumen: 'Trabajan en pareja: uno sale y el otro cubre.',
+    inicio: { ...BASE, DI: [40, 74], DD: [60, 74], r5: [50, 46], r7: [44, 65] },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Defensas: son dos, así que trabajan en pareja.', resalta: ['DI', 'DD'], lineas: [['DI', 'DD']] },
+      { texto: 'Uno sale al delantero y el otro queda un paso atrás, cubriendo. Nunca los dos en línea contra un solo rival.', balon: 'r7', mueve: { DI: [45, 70], DD: [56, 78] }, lineas: [['DI', 'DD']] },
+      { texto: 'El que marca se pone de lado, entre el rival y el arco, mirando balón y marca a la vez. Aguanta: no se tira.', resalta: ['DI'] },
+      { texto: 'Con balón se abren a los costados para iniciar el juego. El pase seguro es al arquero o al medio centro.', balon: 'DI', mueve: { DI: [18, 80], DD: [82, 80], r7: [48, 68] }, lineas: [['DI', 'AR'], ['DI', 'MC']] },
+      {
+        texto: 'Cuando el equipo avanza, los defensas suben hasta mitad de cancha para que el equipo quede corto. Y si uno se suma al ataque, el otro se queda.',
+        mueve: { DI: [30, 56], DD: [66, 58], AR: [50, 82], MC: [50, 44], VI: [14, 38], VD: [86, 38], DC: [50, 20], r7: [48, 52], r5: [46, 34] },
+      },
+    ],
+    claves: ['Primero cuidar el centro; a la banda se sale después.', 'Ante la duda, juega simple: un defensa no regatea en su área.'],
+    fuentes: ['wanceulen', 'ussoccer'],
+  },
+  {
+    id: 'pos-bandas',
+    nivel: 'posicion',
+    titulo: 'Volantes de banda',
+    resumen: 'Extremos al atacar, laterales al defender.',
+    inicio: { ...BASE, r4: [18, 46], r6: [80, 48] },
+    balon: 'MC',
+    pasos: [
+      { texto: 'Volantes de banda: el puesto que más corre. Extremos cuando atacamos, laterales cuando defendemos.', resalta: ['VI', 'VD'] },
+      { texto: 'Con balón del equipo: pegado a la raya y arriba, para dar amplitud.', mueve: { VI: [6, 42], VD: [94, 42] } },
+      { texto: 'Balón en la banda contraria: cierras hacia adentro y llegas al segundo palo.', balon: 'VD', mueve: { VD: [90, 24], VI: [38, 18], DC: [56, 16] }, resalta: ['VI'] },
+      {
+        texto: 'Perdemos el balón: vuelves hasta quedar en línea con los defensas. Formamos línea de cuatro atrás.',
+        balon: 'r6',
+        mueve: { VI: [12, 72], VD: [88, 72], DI: [38, 78], DD: [62, 78], MC: [50, 66], DC: [50, 50], r6: [80, 54], r4: [18, 56] },
+        lineas: [['VI', 'DI'], ['DI', 'DD'], ['DD', 'VD']],
+      },
+      { texto: 'Dosifica: si subió el de la otra banda, tú guardas un poco. Y pide el cambio cuando ya no puedas volver.' },
+    ],
+    claves: ['Recibir abierto y perfilado hacia el arco rival.', 'La vuelta es parte del puesto: banda que no vuelve, banda por donde nos atacan.'],
+    fuentes: ['wanceulen', 'ussoccer'],
+  },
+  {
+    id: 'pos-medio',
+    nivel: 'posicion',
+    titulo: 'Medio centro',
+    resumen: 'El que ordena: siempre ofrecido y siempre equilibrando.',
+    inicio: { ...BASE, r5: [50, 50], r6: [80, 48] },
+    balon: 'DI',
+    pasos: [
+      { texto: 'Medio centro: el cerebro del equipo. Casi todos los balones pasan por ti.', resalta: ['MC'] },
+      { texto: 'Te ofreces siempre cerca del balón, en un lugar donde te puedan ver y pasar.', mueve: { MC: [38, 67] }, lineas: [['DI', 'MC']] },
+      { texto: 'Antes de recibir, mira por encima del hombro. Recibe de lado para poder jugar hacia los dos costados.', balon: 'MC' },
+      { texto: 'Juega simple, a dos toques, y cambia el juego hacia el lado con menos rivales. Después acompaña la jugada.', balon: 'VD', mueve: { MC: [58, 58] } },
+      { texto: 'Sin balón eres el escudo de los defensas: no te vas detrás de la pelota, cuidas el centro. Y eres el primero en hacer los relevos.', balon: 'r6', mueve: { MC: [52, 68] }, zonas: [[34, 58, 34, 20]] },
+    ],
+    claves: ['Mirar antes de recibir.', 'Si el medio centro se va de su zona, el equipo se parte en dos.'],
+    fuentes: ['arda', 'wanceulen'],
+  },
+  {
+    id: 'pos-delantero',
+    nivel: 'posicion',
+    titulo: 'Delantero',
+    resumen: 'Tus movimientos abren espacios para todos.',
+    inicio: { ...BASE, DC: [50, 30], r1: [50, 5], r2: [40, 24], r3: [60, 24] },
+    balon: 'MC',
+    pasos: [
+      { texto: 'Delantero: juegas solo arriba, así que cada movimiento tuyo abre espacios para los demás.', resalta: ['DC'] },
+      { texto: 'Desmarque de apoyo: bajas a recibir al pie, de espaldas, protegiendo el balón con el cuerpo.', mueve: { DC: [50, 44], r2: [46, 38] }, balon: 'DC' },
+      { texto: 'Devuelves de cara y vuelves a pararte entre los dos defensas. Eso es fijar: ninguno puede salir a ayudar a otro lado.', balon: 'MC', mueve: { DC: [50, 27], r2: [42, 24] }, lineas: [['r2', 'r3']] },
+      { texto: 'Desmarque de ruptura: amagas a bajar y picas a la espalda del defensa para recibir de frente al arco.', mueve: { DC: [58, 13] }, balon: 'DC' },
+      { texto: 'Sin balón eres el primer defensor: no persigues a todos, orientas la salida rival hacia un solo lado.' },
+    ],
+    claves: ['Alternar apoyo y ruptura: si siempre haces lo mismo, te leen.', 'De espaldas, juega fácil; de frente, encara.'],
+    fuentes: ['wanceulen', 'futsat'],
+  },
+];

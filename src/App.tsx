@@ -34,6 +34,7 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const ConfirmarAsistencia = lazy(() => import('./pages/ConfirmarAsistencia'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const InterGeneraciones = lazy(() => import('./pages/InterGeneraciones'));
+const Tactica = lazy(() => import('./pages/Tactica'));
 
 /**
  * Quien ya inició sesión no necesita la portada: entra directo a su panel.
@@ -109,6 +110,7 @@ function App() {
               <Route path="/players" element={<Players />} />
               <Route path="/calendar" element={<Calendar />} />
               <Route path="/matchmaking" element={<Matchmaking />} />
+              <Route path="/tactica" element={<Tactica />} />
               <Route path="/finance" element={<Finance />} />
               <Route path="/inter-generaciones" element={<SoloInterGeneraciones />} />
               <Route path="/profile" element={<MyProfile />} />

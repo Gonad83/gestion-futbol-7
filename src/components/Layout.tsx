@@ -2,7 +2,7 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
   LayoutDashboard, Users, CalendarDays, Calculator, LogOut, Menu, X, ShieldAlert, Settings,
-  UserCircle, Globe, Crown, Zap, Trophy, Shield, UserCog, type LucideIcon,
+  UserCircle, Globe, Crown, Zap, Trophy, Shield, UserCog, GraduationCap, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, Suspense } from 'react';
 import { supabase } from '../lib/supabase';
@@ -108,6 +108,7 @@ export default function Layout() {
     { name: 'Plantilla', path: '/players', icon: Users },
     { name: 'Calendario', path: '/calendar', icon: CalendarDays },
     { name: 'Matchmaking', path: '/matchmaking', icon: ShieldAlert },
+    { name: 'Táctica', path: '/tactica', icon: GraduationCap },
     ...(tieneInterGeneraciones(teamId) ? [{ name: 'Inter Generaciones', path: '/inter-generaciones', icon: Trophy }] : []),
     ...(isSuperAdmin ? [{ name: 'Arena', path: '/arena', icon: Globe }] : []),
     { name: 'Mi Perfil', path: '/profile', icon: UserCircle },
