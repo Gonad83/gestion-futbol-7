@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Link2, Play, Share2 } from 'lucide-react';
+import {
+  ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, LayoutGrid, Link2, Play, Share2, Shield, Target, User, Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { PizarraAnimada } from '../components/PizarraAnimada';
 import { useAuth } from '../hooks/useAuth';
 import {
-  BIBLIOGRAFIA, FORMACIONES, LECCIONES, NIVELES, PUESTOS, leccionesPara, puestoDe, sirveEn,
-  type Formacion, type Leccion, type Puesto,
+  BIBLIOGRAFIA, FASES, FORMACIONES, LECCIONES, PUESTOS, faseDe, leccionesDe, modoDe, puestoDe, sirveEn,
+  type Fase, type Formacion, type Leccion, type Modo, type Puesto,
 } from '../lib/tactica';
 import { cn } from '../lib/utils';
 
@@ -13,29 +16,11 @@ const CLAVE_VISTAS = 'tactica-vistas';
 const CLAVE_PUESTO = 'tactica-puesto';
 const CLAVE_FORMACION = 'tactica-formacion';
 
-/** Pestañas de la lista. Cada formación muestra las suyas. */
-type Filtro = 'para-ti' | 'sistema' | 'posicion' | 'principios' | 'basico' | 'intermedio' | 'avanzado';
-const color = (nivel: string) => NIVELES.find((n) => n.id === nivel)!.color;
-const PESTANAS: Record<Formacion, { id: Filtro; nombre: string; color: string }[]> = {
-  '1321': [
-    { id: 'sistema', nombre: 'El sistema', color: color('1321') },
-    { id: 'posicion', nombre: 'Por posición', color: color('posicion') },
-    { id: 'principios', nombre: 'Principios de juego', color: color('intermedio') },
-  ],
-  '1231': [
-    { id: 'basico', nombre: 'Básico', color: color('basico') },
-    { id: 'intermedio', nombre: 'Intermedio', color: color('intermedio') },
-    { id: 'avanzado', nombre: 'Avanzado', color: color('avanzado') },
-    { id: 'posicion', nombre: 'Por posición', color: color('posicion') },
-  ],
+const ESTILO_FASE: Record<Fase, { icono: LucideIcon; color: string }> = {
+  basico: { icono: LayoutGrid, color: '#9acbff' },
+  atacar: { icono: Target, color: '#44f3a9' },
+  defender: { icono: Shield, color: '#ffd08b' },
 };
-
-/** La pestaña donde vive una lección dentro de una formación. */
-function pestanaDe(leccion: Leccion, formacion: Formacion): Filtro {
-  if (leccion.nivel === 'posicion') return 'posicion';
-  if (formacion === '1231') return leccion.nivel as Filtro;
-  return leccion.nivel === '1321' ? 'sistema' : 'principios';
-}
 
 function leerFormacion(): Formacion {
   try {
@@ -64,14 +49,17 @@ function leerVistas(): string[] {
   }
 }
 
-/** Escuela táctica: lecciones animadas de fútbol 7, de lo básico a lo avanzado. */
+/**
+ * Escuela táctica: lecciones animadas de fútbol 7. Se buscan como una duda del
+ * partido: ¿del equipo o de mi puesto? ¿atacando o defendiendo?
+ */
 export default function Tactica() {
   const [params, setParams] = useSearchParams();
   // El puesto sale de la ficha del jugador; si lo cambia a mano, manda lo elegido.
   const { playerProfile } = useAuth();
   const puestoFicha = puestoDe(playerProfile?.position);
   const [puestoElegido, setPuestoElegido] = useState<Puesto | null>(leerPuesto);
-  const puesto = puestoElegido ?? puestoFicha;
+  const miPuesto = puestoElegido ?? puestoFicha;
 
   // Todo se ordena primero por formación. Manda la elegida, salvo que el enlace
   // traiga una lección que solo existe en la otra.
@@ -80,41 +68,39 @@ export default function Tactica() {
   const formacion: Formacion = !pedida || sirveEn(pedida, formacionElegida)
     ? formacionElegida
     : FORMACIONES.find((f) => f.id !== formacionElegida)!.id;
-  const deLaFormacion = LECCIONES.filter((l) => sirveEn(l, formacion));
-  const paraTi = puesto ? leccionesPara(puesto, formacion) : [];
-  const listaDe = (pestana: Filtro) => (pestana === 'para-ti' ? paraTi : deLaFormacion.filter((l) => pestanaDe(l, formacion) === pestana));
-  const pestanasFormacion = PESTANAS[formacion];
 
-  // Sin lección en el enlace se abre la primera que le sirve a su puesto.
-  const leccion = pedida ?? paraTi[0] ?? listaDe(pestanasFormacion[0].id)[0];
+  const [guardadas] = useState<string[]>(leerVistas);
+  const listaEn = (modo: Modo, fase: Fase, puesto: Puesto | null) => leccionesDe(formacion, modo, fase, puesto);
 
-  // La pestaña elegida a mano vale mientras no se cambie de lección; al abrir
-  // otra, la lista muestra la pestaña de esa lección.
-  const [eleccion, setEleccion] = useState<{ leccion: string; nivel: Filtro } | null>(null);
-  const propia = paraTi.includes(leccion) ? 'para-ti' : pestanaDe(leccion, formacion);
-  const elegida = eleccion?.leccion === leccion.id ? eleccion.nivel : propia;
-  const filtro: Filtro = elegida === 'para-ti' ? (puesto ? elegida : pestanaDe(leccion, formacion)) : pestanasFormacion.some((p) => p.id === elegida) ? elegida : propia;
+  // Sin lección en el enlace se abre la primera sin ver: de su puesto si se
+  // conoce y, si no, del equipo.
+  const porVer = [
+    ...FASES.flatMap((f) => listaEn('puesto', f.id, miPuesto)),
+    ...FASES.flatMap((f) => listaEn('equipo', f.id, null)),
+  ];
+  const leccion = pedida ?? porVer.find((l) => !guardadas.includes(l.id)) ?? porVer[0];
 
-  // «Anterior» y «Siguiente» recorren la pestaña abierta y siguen con el resto de la formación.
-  const enOrden = pestanasFormacion.flatMap((p) => listaDe(p.id));
-  const recorrido = filtro === 'para-ti' ? [...paraTi, ...enOrden.filter((l) => !paraTi.includes(l))] : enOrden;
+  // La lista que se ve sale de la lección abierta: su grupo (equipo o puesto) y su fase.
+  const modoLeccion = modoDe(leccion);
+  const fase = faseDe(leccion);
+  const puestoLista: Puesto | null = modoLeccion === 'puesto'
+    ? (miPuesto && leccion.puestos?.includes(miPuesto) ? miPuesto : leccion.puestos![0])
+    : miPuesto;
+  const listaDe = (f: Fase) => listaEn(modoLeccion, f, puestoLista);
+  const lista = listaDe(fase);
+
+  // Tocar «Mi puesto» sin puesto conocido muestra los puestos para elegir, sin cambiar la lección.
+  const [eligiendoPuesto, setEligiendoPuesto] = useState<string | null>(null);
+  const esperandoPuesto = eligiendoPuesto === leccion.id && modoLeccion === 'equipo';
+  const modo: Modo = esperandoPuesto ? 'puesto' : modoLeccion;
+
+  // «Anterior» y «Siguiente» recorren la fase abierta y siguen con las otras fases del mismo grupo.
+  const recorrido = FASES.flatMap((f) => listaDe(f.id));
   const lugar = recorrido.indexOf(leccion);
   const anterior = lugar > 0 ? recorrido[lugar - 1] : undefined;
   const siguiente = lugar >= 0 ? recorrido[lugar + 1] : undefined;
 
-  const elegirPuesto = (id: Puesto) => {
-    setPuestoElegido(id);
-    setEleccion({ leccion: leccion.id, nivel: 'para-ti' });
-    try { localStorage.setItem(CLAVE_PUESTO, id); } catch { /* sin almacenamiento, vale solo esta visita */ }
-  };
-  const elegirFormacion = (id: Formacion) => {
-    setFormacionElegida(id);
-    try { localStorage.setItem(CLAVE_FORMACION, id); } catch { /* sin almacenamiento, vale solo esta visita */ }
-    // Si la lección abierta no existe en esa formación, se abre la primera que sí.
-    if (!sirveEn(leccion, id)) setParams({});
-  };
   const [fuentesAbiertas, setFuentesAbiertas] = useState(false);
-  const [guardadas] = useState<string[]>(leerVistas);
   const [abiertas, setAbiertas] = useState<string[]>([]);
   const [enlaceCopiado, setEnlaceCopiado] = useState('');
   const copiado = enlaceCopiado === leccion.id;
@@ -126,14 +112,53 @@ export default function Tactica() {
     try { localStorage.setItem(CLAVE_VISTAS, vistasGuardar); } catch { /* sin almacenamiento, no se guarda */ }
   }, [vistasGuardar]);
 
-  const abrir = (destino: Leccion) => {
-    const id = destino.id;
+  const abrir = (destino: Leccion | undefined) => {
+    if (!destino) return;
+    setEligiendoPuesto(null);
     setAbiertas((previas) => [...previas, leccion.id]);
-    // Se queda en la pestaña abierta mientras la lección esté en ella.
-    setEleccion({ leccion: id, nivel: listaDe(filtro).includes(destino) ? filtro : pestanaDe(destino, formacion) });
-    setParams({ l: id });
-    document.getElementById('leccion')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setParams({ l: destino.id });
+    // Si se bajó para tocar «Siguiente», sube hasta el título de la lección.
+    const titulo = document.getElementById('leccion');
+    if (titulo && titulo.getBoundingClientRect().top < 0) titulo.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  /** Primera lección de un grupo: en la misma fase si hay, si no en la primera que tenga. */
+  const primeraDe = (m: Modo, p: Puesto | null) => {
+    const listas = [fase, ...FASES.map((f) => f.id)].map((f) => listaEn(m, f, p));
+    return listas.find((l) => l.length > 0)?.[0];
+  };
+
+  const elegirModo = (m: Modo) => {
+    if (m === modo) return;
+    if (m === 'equipo') {
+      if (esperandoPuesto) setEligiendoPuesto(null);
+      else abrir(primeraDe('equipo', null));
+    } else if (miPuesto) abrir(primeraDe('puesto', miPuesto));
+    else setEligiendoPuesto(leccion.id);
+  };
+
+  const elegirPuesto = (id: Puesto) => {
+    setPuestoElegido(id);
+    try { localStorage.setItem(CLAVE_PUESTO, id); } catch { /* sin almacenamiento, vale solo esta visita */ }
+    if (modoLeccion === 'puesto' && leccion.puestos?.includes(id)) setEligiendoPuesto(null);
+    else abrir(primeraDe('puesto', id));
+  };
+
+  const elegirFormacion = (id: Formacion) => {
+    setFormacionElegida(id);
+    try { localStorage.setItem(CLAVE_FORMACION, id); } catch { /* sin almacenamiento, vale solo esta visita */ }
+    // Si la lección abierta no existe en esa formación, se abre la primera que sí.
+    if (!sirveEn(leccion, id)) setParams({});
+  };
+
+  // La lección abierta queda centrada en la tira de lecciones.
+  const tira = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const contenedor = tira.current;
+    const actual = contenedor?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!contenedor || !actual) return;
+    contenedor.scrollTo({ left: actual.offsetLeft - (contenedor.clientWidth - actual.clientWidth) / 2, behavior: 'smooth' });
+  }, [leccion.id, modo]);
 
   const copiarEnlace = async () => {
     try {
@@ -169,22 +194,19 @@ export default function Tactica() {
     }
   };
 
-  const pestanas: { id: Filtro; nombre: string; color: string }[] = [
-    ...(puesto ? [{ id: 'para-ti' as const, nombre: 'Para ti', color: '#44f3a9' }] : []),
-    ...pestanasFormacion,
-  ];
-  const vistasEn = (lista: Leccion[]) => lista.filter((l) => vistas.includes(l.id)).length;
+  const vistasEn = (l: Leccion[]) => l.filter((x) => vistas.includes(x.id)).length;
   const vistasValidas = vistas.filter((id) => LECCIONES.some((l) => l.id === id)).length;
-
-  // Dónde está la lección dentro de su pestaña, para el «3 de 9» sobre la cancha.
-  const pestanaActual = pestanas.find((p) => p.id === filtro)!;
-  const enPestana = listaDe(filtro).includes(leccion) ? listaDe(filtro) : listaDe(propia);
-  const nombrePestana = listaDe(filtro).includes(leccion) ? pestanaActual.nombre : pestanas.find((p) => p.id === propia)?.nombre;
+  const fasesConLecciones = FASES.filter((f) => listaDe(f.id).length > 0);
+  const nombrePuesto = (id: Puesto | null) => PUESTOS.find((p) => p.id === id)?.nombre;
 
   const botonSecundario = 'flex items-center justify-center gap-2 h-12 px-4 rounded-xl text-sm font-bold transition-colors bg-white/5 text-white/75 hover:text-white hover:bg-white/10 disabled:opacity-50';
+  const MODOS: { id: Modo; nombre: string; icono: LucideIcon }[] = [
+    { id: 'equipo', nombre: 'Equipo', icono: Users },
+    { id: 'puesto', nombre: 'Mi puesto', icono: User },
+  ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-headline text-2xl md:text-3xl font-black tracking-tight text-white">Táctica</h1>
         <div className="flex items-center gap-3">
@@ -212,14 +234,126 @@ export default function Tactica() {
         </div>
       </header>
 
+      <nav aria-label="Buscar lección" className="space-y-3">
+        {/* ¿Del equipo o de mi puesto? */}
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white/5 p-1" role="group" aria-label="Lecciones de">
+          {MODOS.map(({ id, nombre, icono: Icono }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={modo === id}
+              onClick={() => elegirModo(id)}
+              className={cn(
+                'flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-bold transition-colors',
+                modo === id ? 'bg-surface-highest text-white' : 'text-white/55 hover:text-white',
+              )}
+            >
+              <Icono size={17} className={modo === id ? 'text-soccer-green' : undefined} />
+              {nombre}
+              {id === 'puesto' && miPuesto && (
+                <span className={cn('text-xs font-semibold truncate', modo === id ? 'text-white/55' : 'text-white/35')}>
+                  · {nombrePuesto(modo === 'puesto' ? puestoLista : miPuesto)}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {modo === 'puesto' && (
+          <div className="space-y-2">
+            {esperandoPuesto && <p className="text-sm font-bold text-white/80">¿En qué puesto juegas?</p>}
+            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" role="group" aria-label="Puesto">
+              {PUESTOS.map((p) => {
+                const activo = !esperandoPuesto && puestoLista === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={activo}
+                    onClick={() => elegirPuesto(p.id)}
+                    className={cn(
+                      'shrink-0 px-3 h-9 rounded-full text-[13px] font-bold transition-colors',
+                      activo ? 'bg-soccer-green text-[#003822]' : 'bg-white/5 text-white/65 hover:text-white hover:bg-white/10',
+                    )}
+                  >
+                    {p.nombre}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {!esperandoPuesto && (
+          <>
+            {/* ¿Atacando o defendiendo? */}
+            <div className="flex gap-2" role="tablist" aria-label="Momento del juego">
+              {fasesConLecciones.map((f) => {
+                const activo = f.id === fase;
+                const { icono: Icono, color } = ESTILO_FASE[f.id];
+                const enFase = listaDe(f.id);
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activo}
+                    onClick={() => !activo && abrir(enFase[0])}
+                    className={cn(
+                      'flex-1 min-w-0 flex items-center justify-center gap-1.5 h-11 px-2 rounded-xl text-[13px] sm:text-sm font-bold transition-colors',
+                      activo ? 'text-[#10141a]' : 'bg-white/5 text-white/70 hover:text-white hover:bg-white/10',
+                    )}
+                    style={activo ? { background: color } : undefined}
+                  >
+                    <Icono size={16} className="shrink-0" style={activo ? undefined : { color }} />
+                    <span className="truncate">{f.nombre}</span>
+                    <span className={cn('hidden sm:inline text-[11px] tabular-nums', activo ? 'opacity-60' : 'text-white/35')}>
+                      {vistasEn(enFase)}/{enFase.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Las lecciones de esa fase, como una lista de reproducción. */}
+            <ol ref={tira} className="relative flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0 snap-x" aria-label="Lecciones">
+              {lista.map((l, i) => {
+                const actual = l.id === leccion.id;
+                const vista = vistas.includes(l.id);
+                return (
+                  <li key={l.id} className="shrink-0 w-[11.5rem] snap-start" aria-current={actual ? 'true' : undefined}>
+                    <button
+                      type="button"
+                      onClick={() => abrir(l)}
+                      className={cn(
+                        'w-full h-full text-left px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition-colors',
+                        actual ? 'bg-soccer-green/10 ring-1 ring-inset ring-soccer-green/40' : 'bg-surface-low hover:bg-surface',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'shrink-0 w-7 h-7 rounded-lg flex items-center justify-center font-headline font-black text-xs tabular-nums',
+                          actual ? 'bg-soccer-green text-[#003822]' : vista ? 'bg-soccer-green/15 text-soccer-green' : 'bg-white/5 text-white/55',
+                        )}
+                      >
+                        {actual ? <Play size={12} fill="currentColor" className="ml-0.5" /> : vista ? <Check size={14} /> : i + 1}
+                      </span>
+                      <span className="min-w-0 font-headline font-bold text-[13px] text-white leading-tight line-clamp-2">{l.titulo}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+      </nav>
+
       <section id="leccion" aria-labelledby="titulo-leccion" className="space-y-3 scroll-mt-4">
         <div className="flex items-end justify-between gap-3">
           <h2 id="titulo-leccion" className="font-headline text-xl md:text-2xl font-black tracking-tight text-white leading-tight">{leccion.titulo}</h2>
-          {nombrePestana && (
-            <span className="shrink-0 text-xs font-bold tabular-nums text-white/45 pb-0.5">
-              {nombrePestana} · {enPestana.indexOf(leccion) + 1}/{enPestana.length}
-            </span>
-          )}
+          <span className="shrink-0 text-xs font-bold tabular-nums text-white/45 pb-0.5">
+            {FASES.find((f) => f.id === fase)!.nombre} · {lista.indexOf(leccion) + 1}/{lista.length}
+          </span>
         </div>
 
         <PizarraAnimada
@@ -246,18 +380,17 @@ export default function Tactica() {
           )}
         >
           <div className="flex gap-2">
-            <button type="button" onClick={() => anterior && abrir(anterior)} disabled={!anterior} aria-label="Lección anterior" title={anterior?.titulo} className={botonSecundario}>
+            <button type="button" onClick={() => abrir(anterior)} disabled={!anterior} aria-label="Lección anterior" title={anterior?.titulo} className={botonSecundario}>
               <ArrowLeft size={18} />
             </button>
             <button
               type="button"
-              onClick={() => siguiente && abrir(siguiente)}
+              onClick={() => abrir(siguiente)}
               disabled={!siguiente}
               className="btn-primary flex-1 min-w-0 flex items-center justify-center gap-2 h-12 !py-0 disabled:opacity-50"
             >
-              {/* En el celular no cabe el título: basta con «Siguiente». */}
-              <span className="sm:hidden">{siguiente ? 'Siguiente' : 'Última lección'}</span>
-              <span className="hidden sm:inline truncate">{siguiente ? `Siguiente: ${siguiente.titulo}` : 'Última lección'}</span>
+              <span className="truncate sm:hidden">{siguiente ? 'Siguiente' : 'Última lección'}</span>
+              <span className="truncate hidden sm:inline">{siguiente ? `Siguiente: ${siguiente.titulo}` : 'Última lección'}</span>
               <ArrowRight size={18} className="shrink-0" />
             </button>
             <button type="button" onClick={compartirVideo} disabled={preparandoVideo} aria-label="Compartir el video" title="Compartir el video (WhatsApp)" className={botonSecundario}>
@@ -274,82 +407,6 @@ export default function Tactica() {
             </button>
           </div>
         </PizarraAnimada>
-      </section>
-
-      <section aria-labelledby="titulo-lecciones" className="space-y-3">
-        <h2 id="titulo-lecciones" className="font-headline text-lg font-black tracking-tight text-white">Lecciones</h2>
-
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" role="group" aria-label="Mi puesto">
-          <span className="shrink-0 text-xs font-bold text-white/45 mr-1">Mi puesto</span>
-          {PUESTOS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              aria-pressed={puesto === p.id}
-              onClick={() => elegirPuesto(p.id)}
-              className={cn(
-                'shrink-0 px-3 h-9 rounded-full text-[13px] font-bold transition-colors',
-                puesto === p.id ? 'bg-soccer-green text-[#003822]' : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10',
-              )}
-            >
-              {p.nombre}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0" role="tablist" aria-label="Grupo de lecciones">
-          {pestanas.map((n) => {
-            const activo = filtro === n.id;
-            const lista = listaDe(n.id);
-            return (
-              <button
-                key={n.id}
-                type="button"
-                role="tab"
-                aria-selected={activo}
-                onClick={() => setEleccion({ leccion: leccion.id, nivel: n.id })}
-                className={cn(
-                  'shrink-0 flex items-center gap-2 px-4 h-11 rounded-full text-sm font-bold transition-colors',
-                  activo ? 'text-[#10141a]' : 'bg-white/5 text-white/65 hover:text-white hover:bg-white/10',
-                )}
-                style={activo ? { background: n.color } : undefined}
-              >
-                {n.nombre}
-                <span className={cn('text-xs tabular-nums', activo ? 'opacity-60' : 'text-white/40')}>{vistasEn(lista)}/{lista.length}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {listaDe(filtro).map((l, i) => {
-            const actual = l.id === leccion.id;
-            const vista = vistas.includes(l.id);
-            return (
-              <li key={l.id}>
-                <button
-                  type="button"
-                  onClick={() => abrir(l)}
-                  aria-current={actual ? 'true' : undefined}
-                  className={cn(
-                    'w-full h-full text-left px-3 py-3 rounded-xl flex items-center gap-3 transition-colors',
-                    actual ? 'bg-soccer-green/10 ring-1 ring-inset ring-soccer-green/30' : 'bg-surface-low hover:bg-surface',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'shrink-0 w-8 h-8 rounded-lg flex items-center justify-center font-headline font-black text-xs tabular-nums',
-                      actual ? 'bg-soccer-green text-[#003822]' : vista ? 'bg-soccer-green/15 text-soccer-green' : 'bg-white/5 text-white/55',
-                    )}
-                  >
-                    {actual ? <Play size={13} fill="currentColor" className="ml-0.5" /> : vista ? <Check size={15} /> : i + 1}
-                  </span>
-                  <span className="min-w-0 font-headline font-bold text-[15px] text-white leading-tight">{l.titulo}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
       </section>
 
       <section aria-labelledby="titulo-libros">

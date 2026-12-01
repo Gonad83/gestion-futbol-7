@@ -134,6 +134,48 @@ export function leccionesPara(puesto: Puesto, formacion?: Formacion): Leccion[] 
   return [0, 1, 2].flatMap((grupo) => utiles.filter((l) => orden(l) === grupo));
 }
 
+/** Lecciones del equipo entero o de un puesto en particular. */
+export type Modo = 'equipo' | 'puesto';
+export const modoDe = (leccion: Leccion): Modo => (leccion.nivel === 'posicion' ? 'puesto' : 'equipo');
+
+/** Para encontrar rápido una duda: lo básico del sistema, cómo atacar y cómo defender. */
+export type Fase = 'basico' | 'atacar' | 'defender';
+export const FASES: { id: Fase; nombre: string }[] = [
+  { id: 'basico', nombre: 'Lo básico' },
+  { id: 'atacar', nombre: 'Atacar' },
+  { id: 'defender', nombre: 'Defender' },
+];
+
+/** Fase de cada lección, por su id sin el «-1321» de la versión con tres atrás. */
+export const FASE_LECCION: Record<string, Fase> = {
+  'sistema': 'basico', '1321-sistema': 'basico', '1321-puestos': 'basico', '1321-cambio': 'basico',
+  'pos-arquero': 'basico', 'pos-defensas': 'basico', 'pos-bandas': 'basico', 'pos-medio': 'basico', 'pos-delantero': 'basico',
+
+  'amplitud': 'atacar', 'apoyos': 'atacar', 'pared': 'atacar', 'salida': 'atacar', 'tercer-hombre': 'atacar',
+  'cambio-orientacion': 'atacar', 'doblar': 'atacar', 'rotaciones': 'atacar', 'atraer': 'atacar',
+  'contraataque': 'atacar', 'corner': 'atacar', '1321-salida': 'atacar', '1321-laterales': 'atacar',
+  '1321-medios': 'atacar', '1321-contra': 'atacar', 'arq-saque': 'atacar', 'lat-cuando-subir': 'atacar',
+  'mc-girar': 'atacar', 'ban-encarar': 'atacar', 'ban-lado-lejano': 'atacar', 'del-area': 'atacar', 'del-pivote': 'atacar',
+
+  'bascular': 'defender', 'cobertura': 'defender', 'relevos': 'defender', 'tras-perdida': 'defender',
+  'presion-alta': 'defender', 'inferioridad': 'defender', '1321-defensa': 'defender', '1321-presion': 'defender',
+  'arq-mano-a-mano': 'defender', 'def-uno-contra-uno': 'defender', 'def-anticipo': 'defender',
+  'lat-segundo-palo': 'defender', 'mc-lineas-pase': 'defender',
+};
+export const faseDe = (leccion: Leccion): Fase => FASE_LECCION[leccion.id.replace(/-1321$/, '')] ?? 'basico';
+
+/**
+ * Lecciones de una formación, del equipo o de un puesto, en una fase. En las
+ * de un puesto van primero las escritas para él y después las que también le sirven.
+ */
+export function leccionesDe(formacion: Formacion, modo: Modo, fase: Fase, puesto?: Puesto | null): Leccion[] {
+  const lista = LECCIONES.filter((l) => sirveEn(l, formacion) && modoDe(l) === modo && faseDe(l) === fase);
+  if (modo === 'equipo') return lista;
+  if (!puesto) return [];
+  const suyas = lista.filter((l) => l.puestos?.includes(puesto));
+  return [...suyas.filter((l) => l.puestos?.[0] === puesto), ...suyas.filter((l) => l.puestos?.[0] !== puesto)];
+}
+
 export const BIBLIOGRAFIA: Record<string, { cita: string; aporta: string; url: string }> = {
   wanceulen: {
     cita: 'Wanceulen Moreno, J. F., Wanceulen Moreno, A. y Wanceulen Ferrer, A. (2013). Los sistemas de juego en fútbol 7. Wanceulen Editorial.',

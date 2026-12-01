@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BIBLIOGRAFIA, FORMACIONES, LECCIONES, NIVELES, PUESTOS, estadosDe, leccionesPara, posBalon, puestoDe, sirveEn } from './tactica';
+import {
+  BIBLIOGRAFIA, FASES, FASE_LECCION, FORMACIONES, LECCIONES, NIVELES, PUESTOS,
+  estadosDe, faseDe, leccionesDe, leccionesPara, modoDe, posBalon, puestoDe, sirveEn,
+} from './tactica';
 
 describe('lecciones de táctica', () => {
   it('tienen identificadores únicos y hay lecciones en todos los niveles', () => {
@@ -90,6 +93,25 @@ describe('lecciones de táctica', () => {
     expect(LECCIONES.filter(l => sirveEn(l, '1321') === sirveEn(l, '1231'))).toEqual([]);
     // En cada formación, cada puesto tiene lecciones propias.
     for (const f of FORMACIONES) for (const p of PUESTOS) expect(leccionesPara(p.id, f.id).length, `${p.id} en ${f.id}`).toBeGreaterThan(3);
+  });
+
+  it('separa equipo y puesto, y atacar, defender y lo básico', () => {
+    // Cada lección tiene su fase escrita, no por descarte.
+    for (const l of LECCIONES) expect(FASE_LECCION[l.id.replace(/-1321$/, '')], l.id).toBeDefined();
+    for (const f of FORMACIONES) {
+      // Cada lección aparece en exactamente una fase del equipo o, si es de puesto, en la de sus puestos.
+      const equipo = FASES.flatMap(fa => leccionesDe(f.id, 'equipo', fa.id));
+      expect(equipo.length + FASES.flatMap(fa => LECCIONES.filter(l => sirveEn(l, f.id) && modoDe(l) === 'puesto' && faseDe(l) === fa.id)).length)
+        .toBe(LECCIONES.filter(l => sirveEn(l, f.id)).length);
+      expect(leccionesDe(f.id, 'equipo', 'atacar').length, f.id).toBeGreaterThan(5);
+      expect(leccionesDe(f.id, 'equipo', 'defender').length, f.id).toBeGreaterThan(3);
+      // Cada puesto tiene algo propio en cada formación.
+      for (const p of PUESTOS) expect(FASES.flatMap(fa => leccionesDe(f.id, 'puesto', fa.id, p.id)).length, `${p.id} en ${f.id}`).toBeGreaterThan(0);
+      // Sin puesto elegido no hay lista de puesto.
+      expect(leccionesDe(f.id, 'puesto', 'atacar', null)).toEqual([]);
+    }
+    expect(faseDe(LECCIONES.find(l => l.id === 'cobertura-1321')!)).toBe('defender');
+    expect(leccionesDe('1231', 'puesto', 'defender', 'lateral')[0].id).toBe('def-uno-contra-uno');
   });
 
   it('acumula los movimientos y deja el balón con quien lo recibe', () => {
