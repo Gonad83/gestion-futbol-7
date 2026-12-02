@@ -161,6 +161,10 @@ export const FASE_LECCION: Record<string, Fase> = {
   'presion-alta': 'defender', 'inferioridad': 'defender', '1321-defensa': 'defender', '1321-presion': 'defender',
   'arq-mano-a-mano': 'defender', 'def-uno-contra-uno': 'defender', 'def-anticipo': 'defender',
   'lat-segundo-palo': 'defender', 'mc-lineas-pase': 'defender',
+
+  'lat-ofensivo': 'atacar', '1321-perdiendo': 'atacar', '1321-saque-banda': 'atacar',
+  'lat-defensivo': 'defender', '1321-ganando': 'defender', '1321-senales-presion': 'defender',
+  '1321-corner-contra': 'defender', '1321-repliegue': 'defender', 'del-presion': 'defender',
 };
 export const faseDe = (leccion: Leccion): Fase => FASE_LECCION[leccion.id.replace(/-1321$/, '')] ?? 'basico';
 
@@ -219,7 +223,8 @@ const BASE_1321: Record<string, Pos> = {
   AR: [50, 93], LI: [22, 74], CT: [50, 80], LD: [78, 74], MI: [38, 56], MD: [62, 56], DC: [50, 32],
 };
 
-export const LECCIONES: Leccion[] = [
+/** Las lecciones como se escribieron: solo con las fichas que importan en la jugada. */
+const ESCRITAS: Leccion[] = [
   // ───────────────────────────── BÁSICO ─────────────────────────────
   {
     id: 'sistema',
@@ -1455,4 +1460,236 @@ export const LECCIONES: Leccion[] = [
     claves: ['De espaldas: cuerpo, aguante y pase fácil.', 'Descargar y atacar el área: no quedarse mirando.'],
     fuentes: ['wanceulen', 'entrenador'],
   },
+  // ─────────────────────── NUEVAS: SITUACIONES DEL PARTIDO ───────────────────────
+  {
+    id: 'lat-ofensivo',
+    nivel: 'posicion',
+    puestos: ['lateral', 'banda'],
+    titulo: 'Lateral ofensivo: pasar al ataque',
+    resumen: 'Subir por fuera, recibir corriendo y centrar atrás.',
+    inicio: { AR: [50, 93], LI: [22, 72], CT: [50, 78], LD: [80, 66], MI: [40, 54], MD: [64, 50], DC: [50, 30], r1: [50, 6], r2: [38, 22], r3: [62, 22], r4: [18, 40], r5: [48, 38], r6: [78, 40], r7: [52, 60] },
+    balon: 'MD',
+    pasos: [
+      { texto: 'Tenemos el balón en el medio y el rival se cierra por dentro. Es tu momento: el carril de afuera está libre.', resalta: ['LD'], zonas: [[84, 20, 14, 40]] },
+      { texto: 'Sube por fuera, pegado a la línea. Mientras subes, el central y el otro lateral se corren para cuidar tu espalda.', mueve: { LD: [90, 40], r6: [82, 34], LI: [34, 72], CT: [58, 76] }, lineas: [['LI', 'CT']] },
+      { texto: 'El medio te la mete al espacio, por delante y no a los pies. Recibes corriendo, sin frenar.', mueve: { LD: [88, 24], r6: [80, 30] }, balon: 'LD' },
+      { texto: 'Ya en el fondo, levanta la cabeza: el delantero ataca el primer palo y el otro medio llega al punto penal.', mueve: { DC: [56, 12], MI: [32, 24], r2: [46, 14], r3: [62, 16] } },
+      { texto: 'Centro atrás, raso, al que llega de frente. Es el pase más difícil de defender.', balon: 'MI', resalta: ['MI'] },
+    ],
+    claves: ['Subir cuando el balón está en el medio y tu carril está libre.', 'Recibir corriendo y centrar atrás, raso.'],
+    fuentes: ['wanceulen', 'futsat'],
+  },
+  {
+    id: 'lat-defensivo',
+    nivel: 'posicion',
+    puestos: ['lateral', 'defensa'],
+    titulo: 'Lateral defensivo: el que se queda',
+    resumen: 'Cuando sube un lateral, el otro cierra y cuida.',
+    inicio: { AR: [50, 93], LI: [22, 74], CT: [50, 80], LD: [82, 50], MI: [40, 56], MD: [62, 48], DC: [50, 30], r1: [50, 6], r2: [38, 22], r3: [64, 24], r4: [20, 40], r5: [50, 36], r6: [78, 36], r7: [46, 62] },
+    balon: 'LD',
+    pasos: [
+      { texto: 'El lateral derecho subió al ataque. Tú eres el lateral del otro lado, y tu trabajo ahora es quedarte.', resalta: ['LI'] },
+      { texto: 'Ciérrate hacia el centro y forma pareja con el central. Si perdemos el balón, ya estamos parados.', mueve: { LI: [38, 72], CT: [60, 76] }, lineas: [['LI', 'CT']] },
+      { texto: 'Vigila al delantero rival: si se va hacia tu lado, es tuyo. Nunca lo dejes solo a la espalda de nadie.', mueve: { r7: [34, 64] }, resalta: ['r7'] },
+      { texto: 'Perdemos el balón arriba y el rival busca rápido a su delantero.', mueve: { r6: [80, 44] }, balon: 'r6' },
+      { texto: 'Como no subiste, llegas antes: anticipas por delante y cortas el pase.', mueve: { LI: [36, 62], r7: [30, 67] }, balon: 'LI' },
+      { texto: 'Ahora sí: la tocas con el medio y el lateral que había subido vuelve a su lugar.', balon: 'MI', mueve: { LD: [78, 70] } },
+    ],
+    claves: ['Si sube un lateral, el otro se queda y se cierra.', 'Tu marca es el delantero que cae a tu lado.'],
+    fuentes: ['wanceulen', 'futsat'],
+  },
+  {
+    id: '1321-perdiendo',
+    nivel: '1321',
+    titulo: 'Vamos perdiendo: arriesgar con orden',
+    resumen: 'Más gente arriba sin regalar la espalda.',
+    inicio: { ...BASE_1321, DC: [50, 36], r1: [50, 6], r2: [38, 18], r3: [62, 18], r4: [24, 30], r5: [50, 28], r6: [76, 30], r7: [50, 46] },
+    balon: 'CT',
+    pasos: [
+      { texto: 'Vamos perdiendo y quedan diez minutos. El rival se metió atrás: hay que arriesgar, pero con orden.', zonas: [[18, 12, 64, 24]] },
+      { texto: 'Adelantamos todo: los laterales pasan a ser extremos y los dos medios se paran en campo rival.', mueve: { LI: [10, 36], LD: [90, 36], MI: [38, 40], MD: [62, 40], CT: [50, 62], AR: [50, 82] } },
+      { texto: 'Atrás queda solo el central, y el arquero sale de su arco para jugar de último hombre. Es el riesgo que aceptamos.', resalta: ['CT', 'AR'], lineas: [['AR', 'CT']] },
+      { texto: 'Balón a la banda y centro al área: con cuatro jugadores cerca del arco, algún rebote es nuestro.', balon: 'LD', mueve: { LD: [88, 24], r6: [82, 28], DC: [46, 12], MD: [68, 14], MI: [32, 24] } },
+      { texto: 'Si despejan, el medio que quedó en la puerta del área remata o la vuelve a meter. Nunca dejamos de llegar.', balon: 'MI', mueve: { MI: [38, 34] } },
+      { texto: 'Y si nos roban, presión inmediata o falta rápida: con tan poca gente atrás no podemos dejarlos salir jugando.', resalta: ['CT', 'AR'] },
+    ],
+    claves: ['Perdiendo: laterales arriba, medios en campo rival; central y arquero cuidan.', 'Muchos centros y siempre alguien al rebote.'],
+    fuentes: ['entrenador', 'wanceulen'],
+  },
+  {
+    id: '1321-ganando',
+    nivel: '1321',
+    titulo: 'Vamos ganando: cerrar el partido',
+    resumen: 'Bloque junto, sin regalar el centro, y el balón como reloj.',
+    inicio: { AR: [50, 93], LI: [24, 76], CT: [50, 80], LD: [76, 76], MI: [40, 62], MD: [60, 62], DC: [50, 40], r1: [50, 8], r2: [36, 40], r3: [64, 40], r4: [14, 50], r5: [50, 46], r6: [86, 50], r7: [50, 62] },
+    balon: 'r5',
+    pasos: [
+      { texto: 'Vamos ganando por uno y quedan pocos minutos. Ahora manda el orden: nadie se va al ataque sin pensar.' },
+      { texto: 'Bajamos el bloque: los tres de atrás juntos y los dos medios justo delante. El centro queda cerrado.', mueve: { LI: [32, 80], LD: [68, 80], CT: [50, 84], MI: [42, 68], MD: [58, 68], DC: [50, 52] }, zonas: [[28, 62, 44, 28]] },
+      { texto: 'Que tiren de lejos si quieren: lo peligroso es el pase al área. Tapamos de pie, sin tirarnos al suelo.', mueve: { r4: [18, 60] }, balon: 'r4' },
+      { texto: 'Recuperamos el balón. Desde ahora, el balón es nuestro reloj.', mueve: { LI: [22, 66], r4: [16, 62] }, balon: 'LI' },
+      { texto: 'Pases seguros, al pie y sin apuro. Cada pase que damos es tiempo que el rival no tiene.', balon: 'MI' },
+      { texto: 'Si no hay pase, el balón va a la banda y lejos de nuestro arco. Un saque de banda en campo rival también es tiempo.', balon: [94, 34], mueve: { DC: [80, 36] } },
+    ],
+    claves: ['Ganando: bloque junto y sin regalar el centro.', 'Con el balón, pases seguros y lejos de nuestro arco.'],
+    fuentes: ['entrenador', 'futsat'],
+  },
+  {
+    id: '1321-senales-presion',
+    nivel: '1321',
+    titulo: 'Cuándo salir a presionar arriba',
+    resumen: 'Las señales que dicen: ¡ahora!',
+    inicio: { AR: [50, 90], LI: [24, 66], CT: [50, 72], LD: [76, 66], MI: [40, 50], MD: [60, 50], DC: [50, 34], r1: [50, 7], r2: [30, 18], r3: [70, 18], r4: [16, 36], r5: [50, 26], r6: [84, 36], r7: [50, 58] },
+    balon: 'r1',
+    pasos: [
+      { texto: 'Presionar arriba cansa y deja espacios atrás. Por eso no salimos siempre: salimos cuando hay una señal.' },
+      { texto: 'Primera señal: el pase va hacia un costado. La línea de cal es un defensor más, y el rival tiene menos salidas.', balon: 'r2', mueve: { r2: [20, 22] } },
+      { texto: '¡Vamos! El delantero sale tapando la vuelta al arquero, y los medios saltan a sus marcas más cercanas.', mueve: { DC: [26, 16], MI: [24, 34], MD: [54, 30] }, resalta: ['DC', 'MI', 'MD'] },
+      { texto: 'Segunda señal: un pase hacia atrás o un mal control. El rival está mirando su propio arco: es el momento de apretar.', balon: 'r1', mueve: { DC: [40, 12] } },
+      { texto: 'Tercera señal: el rival recibe de espaldas. Llegamos por detrás, sin falta, y lo obligamos a devolverla.', resalta: ['r5', 'MD'], lineas: [['MD', 'r5']] },
+      { texto: 'Si no hay señal, nadie sale solo: volvemos al bloque y esperamos. Presionar uno solo es regalar espacio.', mueve: { DC: [50, 36], MI: [40, 50], MD: [60, 50] } },
+    ],
+    claves: ['Se presiona con señal: pase a la banda, pase atrás, mal control o rival de espaldas.', 'Salimos todos juntos o no sale nadie.'],
+    fuentes: ['futsat', 'entrenador'],
+  },
+  {
+    id: '1321-corner-contra',
+    nivel: '1321',
+    titulo: 'Córner en contra',
+    resumen: 'Cada uno en su lugar antes del centro.',
+    inicio: { AR: [48, 95], LI: [40, 88], CT: [50, 86], LD: [58, 93], MI: [56, 78], MD: [44, 78], DC: [66, 70], r1: [50, 6], r2: [36, 70], r3: [60, 84], r4: [44, 84], r5: [52, 74], r6: [96, 97], r7: [64, 90] },
+    balon: 'r6',
+    pasos: [
+      { texto: 'Córner en contra. En fútbol 7 aquí se pierden muchos partidos, así que cada uno sabe su lugar antes de que patee.' },
+      { texto: 'Uno al primer palo: todo balón que pase por ahí es suyo. El arquero manda en el área chica.', resalta: ['LD', 'AR'] },
+      { texto: 'Los demás marcan a un rival, siempre entre él y el arco, viendo el balón y al rival a la vez.', resalta: ['CT', 'LI', 'MI', 'MD'], lineas: [['CT', 'r3'], ['LI', 'r4'], ['MI', 'r5']] },
+      { texto: 'El delantero se queda afuera. Así el rival tiene que dejar a alguien atrás, y nosotros tenemos salida.', resalta: ['DC'] },
+      { texto: 'Viene el centro. El que está mejor parado ataca el balón y lo despeja lejos y hacia afuera, nunca al centro.', balon: 'CT' },
+      { texto: 'Despeje a la banda y salimos todos hacia arriba. El delantero ya está listo para el contraataque.', balon: 'DC', mueve: { MI: [58, 62], MD: [42, 64] } },
+    ],
+    claves: ['Cada uno en su lugar antes del centro: primer palo, marcas y uno afuera.', 'Despejar lejos y hacia la banda, nunca al centro.'],
+    fuentes: ['entrenador', 'wanceulen'],
+  },
+  {
+    id: '1321-repliegue',
+    nivel: '1321',
+    titulo: 'Nos contraatacan: volver y temporizar',
+    resumen: 'Ganar tiempo atrás mientras vuelve el equipo.',
+    inicio: { AR: [50, 93], LI: [14, 40], CT: [50, 62], LD: [86, 42], MI: [40, 30], MD: [62, 34], DC: [54, 18], r1: [50, 6], r2: [44, 24], r3: [68, 22], r4: [24, 46], r5: [48, 44], r6: [76, 50], r7: [50, 56] },
+    balon: 'r4',
+    pasos: [
+      { texto: 'Perdimos el balón arriba y nos salen rápido: tres contra el central. Lo primero no es correr al balón.', resalta: ['r4', 'r5', 'r7', 'CT'] },
+      { texto: 'El central no sale a ciegas: retrocede de frente, despacio, cerrando el medio. Cada segundo que gana vale oro.', mueve: { CT: [50, 72], r4: [28, 58], r7: [50, 64] } },
+      { texto: 'Mientras, todos vuelven a toda velocidad por el camino más corto: hacia nuestro arco, no hacia el balón.', mueve: { MI: [40, 56], MD: [60, 54], LI: [20, 60], LD: [78, 58] } },
+      { texto: 'El rival se va por la banda. El central lo empuja hacia afuera y el lateral que volvió lo encara. Ya no son tres contra uno.', mueve: { r4: [20, 70], LI: [26, 76], CT: [44, 76] }, resalta: ['LI', 'CT'] },
+      { texto: 'Recuperamos. Volver rápido cuesta piernas, pero cuesta menos que un gol en contra.', balon: 'LI', mueve: { r4: [18, 72] } },
+    ],
+    claves: ['Al perder: el de atrás temporiza y todos vuelven hacia el arco.', 'Mandar el ataque a la banda y llegar con más gente.'],
+    fuentes: ['futsat', 'wanceulen'],
+  },
+  {
+    id: '1321-saque-banda',
+    nivel: '1321',
+    titulo: 'Saque de banda a favor',
+    resumen: 'Dos opciones y sacar rápido.',
+    inicio: { AR: [50, 92], LI: [3, 50], CT: [50, 74], LD: [74, 62], MI: [22, 44], MD: [50, 46], DC: [44, 28], r1: [50, 6], r2: [38, 22], r3: [62, 24], r4: [16, 38], r5: [40, 44], r6: [70, 40], r7: [46, 60] },
+    balon: 'LI',
+    pasos: [
+      { texto: 'Saque de banda a favor. Parece un trámite, pero si todos se quedan quietos, lo perdemos.' },
+      { texto: 'Dos se mueven a la vez: uno viene a pedirla corta, al pie, y otro pica a la espalda del defensa.', mueve: { MI: [12, 56], MD: [28, 30], r4: [14, 46] }, lineas: [['LI', 'MI'], ['LI', 'MD']] },
+      { texto: 'Saca al pie del que vino a buscarla.', balon: 'MI' },
+      { texto: 'Devolución de primera al que sacó, que ya entró a la cancha. Su marcador quedó mirando.', balon: 'LI', mueve: { LI: [8, 40] } },
+      { texto: 'Si se cierran, el pase largo es para el que picó. Y siempre saca rápido: un saque lento le da tiempo a todos.', balon: 'MD', mueve: { MD: [26, 22] } },
+    ],
+    claves: ['Saque rápido y con dos opciones: una corta y una larga.', 'El que saca entra a jugar: devolución de primera.'],
+    fuentes: ['entrenador', 'coachingmanual'],
+  },
+  {
+    id: 'del-presion-1321',
+    nivel: 'posicion',
+    puestos: ['delantero'],
+    titulo: 'Delantero: el primero en presionar',
+    resumen: 'Correr en curva para llevar al rival hacia nuestra gente.',
+    inicio: { AR: [50, 90], LI: [24, 64], CT: [50, 72], LD: [76, 64], MI: [40, 48], MD: [60, 48], DC: [50, 32], r1: [50, 6], r2: [32, 18], r3: [68, 18], r4: [16, 36], r5: [50, 24], r6: [84, 36], r7: [50, 56] },
+    balon: 'r1',
+    pasos: [
+      { texto: 'El arquero rival tiene el balón. Tú eres el primer defensor: de cómo corras depende toda la presión.', resalta: ['DC'] },
+      { texto: 'No vayas derecho al arquero. Corre en curva y tapa con tu espalda el pase al defensa del otro lado.', mueve: { DC: [58, 18] }, lineas: [['r1', 'r2']] },
+      { texto: 'Así solo puede jugar hacia un lado, justo donde está nuestra gente.', balon: 'r2', mueve: { MI: [30, 32], LI: [18, 48] } },
+      { texto: 'Sigue la presión sobre el defensa, sin tirarte. Con el lateral y el medio encima, no tiene salida.', mueve: { DC: [38, 16], r2: [26, 22], LI: [22, 42] } },
+      { texto: 'Pase forzado y lo robamos arriba, cerca de su arco. Por eso el nueve también defiende.', balon: 'MI', mueve: { MI: [30, 28] } },
+    ],
+    claves: ['Correr en curva: cerrar un pase mientras presionas.', 'Llevar el balón hacia la banda, donde están tus compañeros.'],
+    fuentes: ['futsat', 'entrenador'],
+  },
 ];
+
+/**
+ * El rival en su forma base, defendiendo el arco de arriba: arquero (r1), dos
+ * defensas (r2, r3), tres medios (r4, r5, r6) y un delantero (r7).
+ */
+const BASE_RIVAL: Record<string, Pos> = {
+  r1: [50, 6], r2: [36, 24], r3: [64, 24], r4: [16, 40], r5: [50, 38], r6: [84, 40], r7: [50, 56],
+};
+
+/** Distancia como se ve en pantalla: la cancha es más alta que ancha. */
+const distancia = ([ax, ay]: Pos, [bx, by]: Pos) => Math.hypot((ax - bx) * 0.74, ay - by);
+
+/**
+ * Completa la cancha: si una lección se escribió con pocas fichas, agrega a los
+ * que faltan de los dos equipos para que siempre se vean siete contra siete.
+ * Los agregados se ubican en su puesto y acompañan al balón como un bloque,
+ * sin pisar a nadie, así la jugada principal sigue igual.
+ */
+function completarEquipos(leccion: Leccion): Leccion {
+  const nuestros = sirveEn(leccion, '1321') ? BASE_1321 : BASE;
+  const base = { ...nuestros, ...BASE_RIVAL };
+  const faltan = Object.keys(base).filter((id) => !(id in leccion.inicio));
+  if (faltan.length === 0) return leccion;
+
+  const estados = estadosDe(leccion);
+  // Dónde va cada agregado en cada momento: su puesto corrido hacia el balón.
+  const ubicados: Record<string, Pos>[] = [];
+  for (const [i, estado] of estados.entries()) {
+    const [bx, by] = posBalon(estado);
+    const ocupados: Pos[] = [...Object.values(estado.pos), [bx, by]];
+    const puestos: Record<string, Pos> = {};
+    for (const id of faltan) {
+      const [x, y] = base[id];
+      const arquero = id === 'AR' || id === 'r1';
+      const ideal: Pos = arquero
+        ? [x + (bx - 50) * 0.15, y]
+        : [x + (bx - 50) * 0.35, y + (by - 50) * 0.45];
+      const anterior = i > 0 ? ubicados[i - 1][id] : ideal;
+      // Lo más cerca posible de su lugar ideal sin quedar encima de otra ficha.
+      let mejor: Pos | null = null;
+      for (let radio = 0; radio <= 30 && !mejor; radio += 3) {
+        const candidatos: Pos[] = radio === 0 ? [ideal] : Array.from({ length: 16 }, (_, k) => {
+          const a = (k / 16) * Math.PI * 2;
+          return [ideal[0] + (Math.cos(a) * radio) / 0.74, ideal[1] + Math.sin(a) * radio];
+        });
+        const libres = candidatos
+          .map(([cx, cy]): Pos => [Math.min(96, Math.max(4, cx)), Math.min(97, Math.max(3, cy))])
+          .filter((c) => ocupados.every((o) => distancia(c, o) > 6.5));
+        if (libres.length) mejor = libres.sort((a, b) => distancia(a, anterior) - distancia(b, anterior))[0];
+      }
+      const pos: Pos = mejor ? [Math.round(mejor[0]), Math.round(mejor[1])] : ideal;
+      puestos[id] = pos;
+      ocupados.push(pos);
+    }
+    ubicados.push(puestos);
+  }
+
+  return {
+    ...leccion,
+    inicio: { ...leccion.inicio, ...ubicados[0] },
+    pasos: leccion.pasos.map((paso, i) => {
+      const antes = ubicados[i];
+      const despues = ubicados[i + 1];
+      const mueve = Object.fromEntries(faltan.filter((id) => distancia(antes[id], despues[id]) > 0.5).map((id) => [id, despues[id]]));
+      return Object.keys(mueve).length ? { ...paso, mueve: { ...paso.mueve, ...mueve } } : paso;
+    }),
+  };
+}
+
+export const LECCIONES: Leccion[] = ESCRITAS.map(completarEquipos);
