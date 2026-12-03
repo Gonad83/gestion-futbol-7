@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, LayoutGrid, Link2, Play, Share2, Shield, Target, User, Users,
@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { PizarraAnimada } from '../components/PizarraAnimada';
 import { useAuth } from '../hooks/useAuth';
+import { equipoEnFichas, type JugadorReal } from '../lib/equipoReal';
+import { supabase } from '../lib/supabase';
 import {
   BIBLIOGRAFIA, FASES, FORMACIONES, LECCIONES, PUESTOS, faseDe, leccionesDe, modoDe, puestoDe, sirveEn,
   type Fase, type Formacion, type Leccion, type Modo, type Puesto,
@@ -15,6 +17,7 @@ import { cn } from '../lib/utils';
 const CLAVE_VISTAS = 'tactica-vistas';
 const CLAVE_PUESTO = 'tactica-puesto';
 const CLAVE_FORMACION = 'tactica-formacion';
+const CLAVE_NOMBRES = 'tactica-nombres';
 
 const ESTILO_FASE: Record<Fase, { icono: LucideIcon; color: string }> = {
   basico: { icono: LayoutGrid, color: '#9acbff' },
@@ -56,7 +59,7 @@ function leerVistas(): string[] {
 export default function Tactica() {
   const [params, setParams] = useSearchParams();
   // El puesto sale de la ficha del jugador; si lo cambia a mano, manda lo elegido.
-  const { playerProfile } = useAuth();
+  const { playerProfile, teamId } = useAuth();
   const puestoFicha = puestoDe(playerProfile?.position);
   const [puestoElegido, setPuestoElegido] = useState<Puesto | null>(leerPuesto);
   const miPuesto = puestoElegido ?? puestoFicha;
@@ -99,6 +102,34 @@ export default function Tactica() {
   const lugar = recorrido.indexOf(leccion);
   const anterior = lugar > 0 ? recorrido[lugar - 1] : undefined;
   const siguiente = lugar >= 0 ? recorrido[lugar + 1] : undefined;
+
+  // Las fichas propias llevan los nombres del equipo, cada uno en su puesto.
+  const [plantel, setPlantel] = useState<JugadorReal[]>([]);
+  useEffect(() => {
+    if (!teamId) return;
+    let vigente = true;
+    supabase.from('players')
+      .select('id, name, nickname, position, secondary_position, rating')
+      .eq('team_id', teamId)
+      .eq('status', 'Activo')
+      .then(({ data }) => { if (vigente && data) setPlantel(data as JugadorReal[]); });
+    return () => { vigente = false; };
+  }, [teamId]);
+  const [conNombres, setConNombres] = useState(() => {
+    try { return localStorage.getItem(CLAVE_NOMBRES) !== 'no'; } catch { return true; }
+  });
+  const alternarNombres = () => {
+    setConNombres((v) => {
+      try { localStorage.setItem(CLAVE_NOMBRES, v ? 'no' : 'si'); } catch { /* sin almacenamiento, vale solo esta visita */ }
+      return !v;
+    });
+  };
+  const formacionLeccion: Formacion = sirveEn(leccion, '1321') ? '1321' : '1231';
+  const miId: string | undefined = playerProfile?.id;
+  const nombres = useMemo(
+    () => (plantel.length ? equipoEnFichas(plantel, formacionLeccion, miId) : undefined),
+    [plantel, formacionLeccion, miId],
+  );
 
   const [fuentesAbiertas, setFuentesAbiertas] = useState(false);
   const [abiertas, setAbiertas] = useState<string[]>([]);
@@ -359,6 +390,7 @@ export default function Tactica() {
         <PizarraAnimada
           key={leccion.id}
           leccion={leccion}
+          nombres={conNombres ? nombres : undefined}
           final={(
             <>
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-soccer-green">Para llevar a la cancha</p>
@@ -379,6 +411,21 @@ export default function Tactica() {
             </>
           )}
         >
+          {nombres && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={conNombres}
+              onClick={alternarNombres}
+              className="w-full flex items-center gap-3 rounded-xl bg-white/5 hover:bg-white/10 px-3 h-11 text-left transition-colors"
+            >
+              <Users size={17} className="shrink-0 text-soccer-green" />
+              <span className="flex-1 min-w-0 text-[13px] font-bold text-white/80 truncate">Ver con los nombres de mi equipo</span>
+              <span className={cn('shrink-0 w-9 h-5 rounded-full p-0.5 transition-colors', conNombres ? 'bg-soccer-green' : 'bg-white/20')}>
+                <span className={cn('block w-4 h-4 rounded-full bg-white transition-transform', conNombres && 'translate-x-4')} />
+              </span>
+            </button>
+          )}
           <div className="flex gap-2">
             <button type="button" onClick={() => abrir(anterior)} disabled={!anterior} aria-label="Lección anterior" title={anterior?.titulo} className={botonSecundario}>
               <ArrowLeft size={18} />

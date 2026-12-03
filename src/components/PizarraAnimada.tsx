@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { duracionPaso, esRival, estadosDe, posBalon, type Leccion, type Pos } from '../lib/tactica';
 import VOZ from '../lib/tacticaVoz.json';
+import type { NombreFicha } from '../lib/equipoReal';
 
 const CLAVE_VOZ = 'tactica-voz';
 const VELOCIDADES = [1, 1.5, 0.5];
@@ -32,8 +33,10 @@ interface Reloj { paso: number; ms: number }
  * mueven paso a paso mientras el texto explica cada movimiento.
  * Se monta con `key={leccion.id}` para que cada lección parta de cero.
  */
-export function PizarraAnimada({ leccion, final, children }: {
+export function PizarraAnimada({ leccion, nombres, final, children }: {
   leccion: Leccion;
+  /** Jugadores reales del equipo en cada ficha propia, para que se reconozcan en la cancha. */
+  nombres?: Record<string, NombreFicha>;
   /** Lo que aparece sobre la cancha al terminar, junto a «Ver de nuevo». */
   final?: ReactNode;
   children?: ReactNode;
@@ -235,6 +238,25 @@ export function PizarraAnimada({ leccion, final, children }: {
               </g>
             );
           })}
+
+          {/* Nombres del equipo real bajo cada ficha, encima de todo para que se lean. */}
+          {nombres && (
+            <g fontFamily="Manrope, system-ui, sans-serif" fontWeight="800" fontSize="2.5" textAnchor="middle" pointerEvents="none">
+              {fichas.filter((id) => nombres[id]).map((id) => {
+                const [x, y] = posicion(id);
+                const { nombre, yo } = nombres[id];
+                // Cerca del borde de abajo el nombre va arriba de la ficha.
+                const dy = sy(y) > 92 ? -4.7 : 6.3;
+                return (
+                  <g key={id} transform={`translate(${sx(x)} ${sy(y)})`}>
+                    <text y={dy} fill={yo ? DORADO : '#fff'} stroke="#06261b" strokeWidth="0.7" strokeLinejoin="round" paintOrder="stroke">
+                      {yo ? 'Tú' : nombre}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          )}
 
           {/* Balón */}
           <g transform={`translate(${sx(balon[0])} ${sy(balon[1])})`}>
