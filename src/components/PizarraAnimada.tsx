@@ -1,8 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { CircleHelp, Pause, Play, RotateCcw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { duracionPaso, esRival, estadosDe, posBalon, type Leccion, type Pos } from '../lib/tactica';
+import { cn } from '../lib/utils';
 import VOZ from '../lib/tacticaVoz.json';
 import type { NombreFicha } from '../lib/equipoReal';
+import { NOMBRE_FICHA, preguntaDe } from '../lib/repaso';
 
 const CLAVE_VOZ = 'tactica-voz';
 const VELOCIDADES = [1, 1.5, 0.5];
@@ -67,6 +69,28 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
   useEffect(() => { velocidadRef.current = velocidad; }, [velocidad]);
 
   const [vuelta, setVuelta] = useState(0);
+
+  // Pregunta de repaso: se congela la jugada y se elige a dónde va la ficha.
+  const pregunta = useMemo(() => preguntaDe(leccion), [leccion]);
+  const [repaso, setRepaso] = useState<{ elegida: number | null } | null>(null);
+  const [revela, setRevela] = useState(0);
+  const elegida = repaso?.elegida ?? null;
+  useEffect(() => {
+    if (elegida === null || sinAnimacion) return;
+    let cuadro = 0;
+    const inicio = performance.now();
+    const mover = (ahora: number) => {
+      const k = Math.min(1, (ahora - inicio) / 1300);
+      setRevela(k);
+      if (k < 1) cuadro = requestAnimationFrame(mover);
+    };
+    cuadro = requestAnimationFrame(mover);
+    return () => cancelAnimationFrame(cuadro);
+  }, [elegida, sinAnimacion]);
+  const empezarRepaso = () => {
+    setRevela(0);
+    setRepaso({ elegida: null });
+  };
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const terminado = reloj.paso === ultimo && reloj.ms >= duraciones[ultimo].total;
 
@@ -130,29 +154,40 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
   const irA = (paso: number) => {
     const destino = Math.max(0, Math.min(ultimo, paso));
     // En pausa se muestra el paso ya resuelto; reproduciendo, se ve el movimiento.
+    setRepaso(null);
     setReloj({ paso: destino, ms: reproduciendo ? 0 : duraciones[destino].mov });
     setVuelta((v) => v + 1);
   };
   const reiniciar = () => {
+    setRepaso(null);
     setReloj({ paso: 0, ms: 0 });
     setReproduciendo(true);
     setVuelta((v) => v + 1);
   };
   const alternar = () => (terminado ? reiniciar() : setReproduciendo((v) => !v));
 
-  const paso = leccion.pasos[reloj.paso];
-  const antes = estados[reloj.paso];
-  const despues = estados[reloj.paso + 1];
+  const enRepaso = repaso !== null && pregunta !== null;
+  const respondida = enRepaso && elegida !== null;
+  const iPaso = enRepaso ? pregunta.paso : reloj.paso;
+  const paso = leccion.pasos[iPaso];
+  const antes = estados[iPaso];
+  const despues = enRepaso && pregunta.tipo === 'ubica' ? antes : estados[iPaso + 1];
   const { mov, total } = duraciones[reloj.paso];
-  const t = mov ? Math.min(1, reloj.ms / mov) : 1;
+  const t = enRepaso
+    ? (respondida ? (sinAnimacion ? 1 : revela) : 0)
+    : mov ? Math.min(1, reloj.ms / mov) : 1;
+  // Antes de responder no se ve nada que delate la respuesta.
+  const verPaso = !enRepaso || respondida;
+  const resaltadas = enRepaso && !respondida ? [pregunta.ficha] : paso.resalta;
   const avance = suave(t);
   // El pase llega antes que las carreras: el balón corre más que los jugadores.
   const balon = mezcla(posBalon(antes), posBalon(despues), suave(Math.min(1, t / 0.7)));
 
-  const fichas = Object.keys(leccion.inicio);
+  const oculta = enRepaso && pregunta.tipo === 'ubica' && !respondida ? pregunta.ficha : null;
+  const fichas = Object.keys(leccion.inicio).filter((id) => id !== oculta);
   const posicion = (id: string) => mezcla(antes.pos[id], despues.pos[id], avance);
   const carreras = fichas.filter((id) => antes.pos[id][0] !== despues.pos[id][0] || antes.pos[id][1] !== despues.pos[id][1]);
-  const hayPase = JSON.stringify(antes.balon) !== JSON.stringify(despues.balon);
+  const hayPase = verPaso && JSON.stringify(antes.balon) !== JSON.stringify(despues.balon);
   const pase = hayPase ? recorte(posBalon(antes), posBalon(despues), 1.6) : null;
 
   return (
@@ -203,15 +238,15 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
           </g>
 
           {/* Zonas, líneas entre fichas y recorridos del paso */}
-          {paso.zonas?.map(([x, y, w, h], i) => (
+          {verPaso && paso.zonas?.map(([x, y, w, h], i) => (
             <rect key={i} x={sx(x)} y={sy(y)} width={w * 0.71} height={h * 0.96} rx="1.2"
               fill={DORADO} fillOpacity="0.13" stroke={DORADO} strokeOpacity="0.6" strokeWidth="0.3" strokeDasharray="1.4 1" />
           ))}
-          {paso.lineas?.map(([a, b]) => {
+          {verPaso && paso.lineas?.map(([a, b]) => {
             const pa = posicion(a), pb = posicion(b);
             return <line key={`${a}-${b}`} x1={sx(pa[0])} y1={sy(pa[1])} x2={sx(pb[0])} y2={sy(pb[1])} stroke={DORADO} strokeOpacity="0.75" strokeWidth="0.4" />;
           })}
-          {carreras.map((id) => {
+          {verPaso && carreras.map((id) => {
             const linea = recorte(antes.pos[id], despues.pos[id], 4.4);
             if (!linea) return null;
             const rival = esRival(id);
@@ -225,7 +260,7 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
             const rival = esRival(id);
             return (
               <g key={id} transform={`translate(${sx(x)} ${sy(y)})`}>
-                {paso.resalta?.includes(id) && (
+                {resaltadas?.includes(id) && (
                   <circle r="5" fill="none" stroke={DORADO} strokeWidth="0.55">
                     {!sinAnimacion && <animate attributeName="r" values="4.6;5.8;4.6" dur="1.4s" repeatCount="indefinite" />}
                     {!sinAnimacion && <animate attributeName="stroke-opacity" values="1;0.35;1" dur="1.4s" repeatCount="indefinite" />}
@@ -263,6 +298,32 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
             <circle r="1.55" fill="#fff" stroke="#10141a" strokeWidth="0.45" />
             <circle r="0.5" fill="#10141a" />
           </g>
+
+          {/* Las tres opciones de la pregunta de repaso. */}
+          {enRepaso && pregunta.opciones.map(([x, y], i) => {
+            const correcta = i === pregunta.correcta;
+            const color = !respondida ? DORADO : correcta ? NUESTRO : i === elegida ? RIVAL : '#ffffff';
+            const apagada = respondida && !correcta && i !== elegida;
+            return (
+              <g
+                key={i}
+                transform={`translate(${sx(x)} ${sy(y)})`}
+                onClick={respondida ? undefined : () => setRepaso({ elegida: i })}
+                role={respondida ? undefined : 'button'}
+                aria-label={respondida ? undefined : `Opción ${'ABC'[i]}`}
+                className={respondida ? undefined : 'cursor-pointer'}
+                opacity={apagada ? 0.3 : 1}
+              >
+                <circle r="6.5" fill="transparent" />
+                <circle r="3.9" fill={color} fillOpacity="0.18" stroke={color} strokeWidth="0.5" strokeDasharray={respondida ? undefined : '1.2 0.8'}>
+                  {!respondida && !sinAnimacion && <animate attributeName="r" values="3.6;4.3;3.6" dur="1.6s" repeatCount="indefinite" />}
+                </circle>
+                <text y="1.05" textAnchor="middle" fontSize="3" fontWeight="900" fontFamily="Lexend, system-ui, sans-serif" fill={color}>
+                  {respondida && correcta ? '✓' : respondida && i === elegida ? '✗' : 'ABC'[i]}
+                </text>
+              </g>
+            );
+          })}
         </svg>
 
         {/* Tocar la cancha pausa o sigue, como en cualquier video. */}
@@ -281,9 +342,19 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
           </button>
         )}
 
-        {terminado && (
+        {terminado && !enRepaso && (
           <div className="absolute inset-0 rounded-2xl bg-[#10141a]/90 backdrop-blur-sm p-4 flex flex-col justify-center gap-3 overflow-y-auto">
             {final}
+            {pregunta && (
+              <button
+                type="button"
+                onClick={empezarRepaso}
+                className="flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-bold bg-neon-gold/15 text-[#ffd08b] hover:bg-neon-gold/25 transition-colors"
+              >
+                <CircleHelp size={16} />
+                Pregunta de repaso
+              </button>
+            )}
             <button
               type="button"
               onClick={reiniciar}
@@ -296,12 +367,34 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
         )}
       </div>
 
-      <p
+      <div
         className="rounded-2xl bg-surface-low px-4 py-3 min-h-[5.75rem] font-body text-[15px] md:text-base leading-relaxed text-white/90 xl:col-start-2 xl:row-start-1"
         aria-live="polite"
       >
-        {paso.texto}
-      </p>
+        {!enRepaso && <p>{paso.texto}</p>}
+        {enRepaso && !respondida && (
+          <>
+            <p className="font-headline font-bold text-white">{textoPregunta(pregunta.tipo, pregunta.ficha, nombres)}</p>
+            <p className="text-sm text-white/55 mt-1">Toca A, B o C en la cancha.</p>
+          </>
+        )}
+        {respondida && (
+          <>
+            <p className={cn('font-headline font-bold', elegida === pregunta.correcta ? 'text-soccer-green' : 'text-[#f87171]')}>
+              {elegida === pregunta.correcta ? '¡Bien! Era esa.' : `No: era la ${'ABC'[pregunta.correcta]}.`}
+            </p>
+            <p className="mt-1">{paso.texto}</p>
+            <div className="flex gap-2 mt-3">
+              <button type="button" onClick={empezarRepaso} className="flex-1 h-10 rounded-xl text-sm font-bold bg-white/5 text-white/75 hover:bg-white/10 hover:text-white transition-colors">
+                Otra vez
+              </button>
+              <button type="button" onClick={() => setRepaso(null)} className="flex-1 h-10 rounded-xl text-sm font-bold bg-soccer-green text-[#003822] hover:brightness-110 transition">
+                Listo
+              </button>
+            </div>
+          </>
+        )}
+      </div>
 
       <div className="min-w-0 xl:col-start-2">
           <div className="flex gap-1.5 mb-3">
@@ -355,6 +448,15 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
       <div className="min-w-0 space-y-3 xl:col-start-2">{children}</div>
     </div>
   );
+}
+
+/** La pregunta con el nombre del jugador real si se conoce, o el del puesto. */
+function textoPregunta(tipo: 'mueve' | 'ubica', ficha: string, nombres?: Record<string, NombreFicha>) {
+  const real = nombres?.[ficha];
+  const puesto = NOMBRE_FICHA[ficha];
+  if (real?.yo) return tipo === 'mueve' ? '¿A dónde tienes que ir tú?' : '¿Dónde te paras tú?';
+  const quien = real ? `${real.nombre} (${puesto})` : puesto;
+  return tipo === 'mueve' ? `¿A dónde tiene que ir ${quien}?` : `¿Dónde se para ${quien}?`;
 }
 
 function BotonControl({ onClick, etiqueta, deshabilitado, children }: { onClick: () => void; etiqueta: string; deshabilitado?: boolean; children: ReactNode }) {
