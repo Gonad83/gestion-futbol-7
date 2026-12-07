@@ -214,7 +214,8 @@ export default function TorneoInterGen({ year, teamId, puedeEditar, convocatoria
     dia.bloques.flatMap(b => {
       if ('pausa' in b) return [];
       return ([[b.cancha1, 1], [b.cancha2, 2]] as const)
-        .filter(([p]) => esNuestro(p))
+        // Uno que no se disputó no es próximo ni lleva convocatoria; queda solo en el cuadro.
+        .filter(([p]) => esNuestro(p) && (!equipos(p!).noJugado || resultados.has(p!.codigo)))
         .map(([p, cancha]) => {
           const e = equipos(p!);
           const r = resultados.get(p!.codigo);
@@ -776,7 +777,7 @@ function Duelo({ equipos, pendiente, resultado, ganador, penales, color, grande,
         ) : (
           <span className={`font-headline font-black italic rounded-lg ${grande ? 'text-base px-2.5 py-1' : 'text-[11px] px-2 py-1'}`}
             style={{ background: '#262a31', color: color ?? 'rgba(255,255,255,0.75)', transform: 'skewX(-6deg)' }}>
-            VS
+            {equipos.noJugado ? 'No se jugó' : 'VS'}
           </span>
         )}
         {penales && <span className="text-[9px] font-bold uppercase tracking-wider text-white/60">Penales</span>}

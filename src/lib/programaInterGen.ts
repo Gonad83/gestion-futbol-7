@@ -54,7 +54,7 @@ export type Programa = {
    * Cruces de copa que se jugaron distinto a lo que decía el programa. Cada uno
    * vale solo si sus dos equipos llegaron a esa fase según los resultados.
    */
-  crucesJugados?: Record<string, { local: string; visita: string }>;
+  crucesJugados?: Record<string, { local: string; visita: string; noJugado?: boolean }>;
 };
 
 const g = (codigo: string, local: string, visita: string): Partido => ({ codigo, local, visita });
@@ -133,10 +133,10 @@ export const PROGRAMAS: Record<number, Programa> = {
       { titulo: 'Copa Oro · 8 equipos', texto: 'El 1.º y 2.º de cada grupo, más los 2 mejores terceros.', copa: 'oro' },
       { titulo: 'Copa Plata · 4 equipos', texto: 'El peor tercero, más los 3 equipos que terminan cuartos.', copa: 'plata' },
     ],
-    // Según el fixture publicado en ligasplaza7.cl. SP1 no aparece ahí: se deduce
-    // porque G26 jugó la final y la otra semifinal fue Confras 2024 vs Salón Mario Illanes.
+    // Según el fixture publicado en ligasplaza7.cl. SP1 no aparece ahí porque no
+    // se jugó: Real Ebolo quedó eliminado y G26 pasó directo a la final de Plata.
     crucesJugados: {
-      SP1: { local: 'Generación 2026', visita: 'Real Ebolo' },
+      SP1: { local: 'Generación 2026', visita: 'Real Ebolo', noJugado: true },
       SP2: { local: 'Confras 2024', visita: 'Salón Mario Illanes FC' },
       S1: { local: 'Equipo Malo', visita: 'G16' },
       S2: { local: 'Emmanuelson', visita: 'Deportes Croto' },
@@ -249,7 +249,12 @@ export type FilaTabla = {
   amarillas: number;
 };
 
-export type Cruce = { local?: string; visita?: string };
+export type Cruce = {
+  local?: string;
+  visita?: string;
+  /** El cruce quedó armado pero el partido no se disputó: no tendrá resultado. */
+  noJugado?: boolean;
+};
 
 export type Torneo = {
   tablas: { nombre: string; filas: FilaTabla[] }[];

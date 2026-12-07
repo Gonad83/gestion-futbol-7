@@ -89,7 +89,7 @@ describe('calcularTorneo', () => {
       S1: { local: 'Equipo Malo', visita: 'G16' },
       S2: { local: 'Emmanuelson', visita: 'Deportes Croto' },
       FO: { local: 'Equipo Malo', visita: 'Emmanuelson' },
-      SP1: { local: 'Generación 2026', visita: 'Real Ebolo' },
+      SP1: { local: 'Generación 2026', visita: 'Real Ebolo', noJugado: true },
       SP2: { local: 'Confras 2024', visita: 'Salón Mario Illanes FC' },
       FP: { local: 'Generación 2026', visita: 'Salón Mario Illanes FC' },
     });

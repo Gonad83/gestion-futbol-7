@@ -22,6 +22,8 @@ export type PartidoDeEquipo = {
   estado?: 'G' | 'E' | 'P';
   /** Empate de copa que se definió por penales. */
   penales: boolean;
+  /** El partido no se disputó. */
+  noJugado: boolean;
   conNosotros: boolean;
 };
 
@@ -63,6 +65,7 @@ export function fichaDeEquipo(
           contra: r ? (esLocal ? r.away_goals : r.home_goals) : undefined,
           estado: !r ? undefined : ganador === equipo ? 'G' : ganador ? 'P' : 'E',
           penales: !!r && !!p.copa && r.home_goals === r.away_goals && !!r.penalty_winner,
+          noJugado: !r && !!e.noJugado,
           conNosotros: equipo !== NOSOTROS && rival === NOSOTROS,
         });
       }

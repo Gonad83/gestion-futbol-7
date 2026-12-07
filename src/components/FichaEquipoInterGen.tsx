@@ -88,7 +88,7 @@ export default function FichaEquipoInterGen({ ficha, onCerrar }: { ficha: FichaE
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-white">
                         {/* El marcador viene desde su lado: si ellos perdieron, ganamos nosotros. */}
-                        {p.estado === 'P' ? 'Les ganamos' : p.estado === 'G' ? 'Nos ganaron' : p.estado === 'E' ? 'Empatamos' : cuando(p)}
+                        {p.estado === 'P' ? 'Les ganamos' : p.estado === 'G' ? 'Nos ganaron' : p.estado === 'E' ? 'Empatamos' : p.noJugado ? 'No se jugó' : cuando(p)}
                         {p.penales ? ' por penales' : ''}
                       </p>
                       <p className="text-[11px] text-white/60">
@@ -135,7 +135,7 @@ export default function FichaEquipoInterGen({ ficha, onCerrar }: { ficha: FichaE
                         </span>
                       </span>
                     ) : (
-                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-white/40">Por jugar</span>
+                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-white/40">{p.noJugado ? 'No se jugó' : 'Por jugar'}</span>
                     )}
                   </li>
                 ))}
