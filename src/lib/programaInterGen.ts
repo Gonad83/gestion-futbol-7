@@ -50,6 +50,11 @@ export type Programa = {
   /** Lo que piden las bases para presentarse a jugar. */
   paraElDia: { minutosAcreditacion: number; llevar: string[] };
   reglas: { titulo: string; puntos: string[] }[];
+  /**
+   * Cruces de copa que se jugaron distinto a lo que decía el programa. Cada uno
+   * vale solo si sus dos equipos llegaron a esa fase según los resultados.
+   */
+  crucesJugados?: Record<string, { local: string; visita: string }>;
 };
 
 const g = (codigo: string, local: string, visita: string): Partido => ({ codigo, local, visita });
@@ -128,6 +133,15 @@ export const PROGRAMAS: Record<number, Programa> = {
       { titulo: 'Copa Oro · 8 equipos', texto: 'El 1.º y 2.º de cada grupo, más los 2 mejores terceros.', copa: 'oro' },
       { titulo: 'Copa Plata · 4 equipos', texto: 'El peor tercero, más los 3 equipos que terminan cuartos.', copa: 'plata' },
     ],
+    // Según el fixture publicado en ligasplaza7.cl. SP1 no aparece ahí: se deduce
+    // porque G26 jugó la final y la otra semifinal fue Confras 2024 vs Salón Mario Illanes.
+    crucesJugados: {
+      SP1: { local: 'Generación 2026', visita: 'Real Ebolo' },
+      SP2: { local: 'Confras 2024', visita: 'Salón Mario Illanes FC' },
+      S1: { local: 'Equipo Malo', visita: 'G16' },
+      S2: { local: 'Emmanuelson', visita: 'Deportes Croto' },
+      FP: { local: 'Generación 2026', visita: 'Salón Mario Illanes FC' },
+    },
     reglaCentral: 'Los cupos se definen por grupo; el ranking ordena a los 8 clasificados.',
     paraElDia: {
       minutosAcreditacion: 30,
@@ -348,10 +362,26 @@ export function calcularTorneo(programa: Programa, resultados: Map<string, Resul
   }
 
   const gana = (codigo: string) => ganadorDe(cruces[codigo], resultados.get(codigo));
+  /** Cambia los cruces del programa por los jugados, si todos sus equipos llegaron a la fase. */
+  const aplicarJugados = (codigos: string[], enFase: (string | undefined)[]) => {
+    const jugados = codigos.map(codigo => programa.crucesJugados?.[codigo]);
+    if (!jugados.every(j => j && enFase.includes(j.local) && enFase.includes(j.visita))) return;
+    codigos.forEach((codigo, i) => { cruces[codigo] = { ...jugados[i] }; });
+  };
+
+  const enPlata = rankingPlata.map(f => f.equipo);
+  aplicarJugados(['SP1', 'SP2'], enPlata);
   cruces.S1 = { local: gana('Q1'), visita: gana('Q2') };
   cruces.S2 = { local: gana('Q3'), visita: gana('Q4') };
+  aplicarJugados(['S1', 'S2'], ['Q1', 'Q2', 'Q3', 'Q4'].map(gana));
   cruces.FO = { local: gana('S1'), visita: gana('S2') };
   cruces.FP = { local: gana('SP1'), visita: gana('SP2') };
+  // La final de Plata se conoce aunque falte el resultado de una semifinal.
+  if (!cruces.FP.local || !cruces.FP.visita) {
+    const ganadores = [cruces.FP.local, cruces.FP.visita].filter(Boolean);
+    const final = programa.crucesJugados?.FP;
+    if (final && ganadores.length && ganadores.every(e => e === final.local || e === final.visita)) aplicarJugados(['FP'], enPlata);
+  }
 
   return { tablas, jugadosGrupos, totalGrupos, gruposCompletos, rankingOro, rankingPlata, cruces };
 }

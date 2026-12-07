@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROGRAMAS, asignarCuartos, calcularTorneo, cuantoFalta, inicioDe, partidosDe, type FilaTabla, type Resultado } from './programaInterGen';
+import { PROGRAMAS, asignarCuartos, calcularTorneo, ganadorDe, cuantoFalta, inicioDe, partidosDe, type FilaTabla, type Resultado } from './programaInterGen';
 
 const fila = (equipo: string, grupo: string): FilaTabla => ({
   equipo, grupo, generacion: 2000, puesto: 1, pj: 3, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: 0, amarillas: 0,
@@ -63,6 +63,38 @@ describe('calcularTorneo', () => {
     m.set('Q2', res('Q2', 1, 1, 'visita'));
     const t2 = calcularTorneo(programa, m);
     expect(t2.cruces.S1).toEqual({ local: t2.cruces.Q1.local, visita: t2.cruces.Q2.visita });
+  });
+
+  it('con los resultados reales de 2026 muestra las copas como se jugaron', () => {
+    const grupos = ['5-1', '5-1', '1-2', '3-1', '3-1', '3-0', '1-3', '4-2', '3-0', '0-0', '3-0', '4-1', '2-3', '4-2', '1-3', '1-2', '4-0', '0-3'];
+    const m = new Map(grupos.map((marcador, i) => {
+      const [a, b] = marcador.split('-').map(Number);
+      return [`P${i + 1}`, res(`P${i + 1}`, a, b)];
+    }));
+    for (const r of [
+      res('Q1', 3, 1), res('Q2', 1, 1, 'local'), res('Q3', 4, 1), res('Q4', 1, 0),
+      res('S1', 2, 0), res('S2', 3, 0), res('FO', 5, 4), res('SP2', 0, 3), res('FP', 0, 1),
+    ]) m.set(r.match_code, r);
+    const { tablas, cruces } = calcularTorneo(programa, m);
+    expect(tablas.map(t => t.filas.map(f => [f.equipo, f.pts, f.gf, f.gc]))).toEqual([
+      [['G16', 7, 6, 2], ['Deportes Croto', 6, 9, 4], ['Centenario FC', 4, 3, 6], ['Real Ebolo', 0, 2, 8]],
+      [['Equipo Malo', 9, 10, 1], ['AC Sed', 6, 8, 4], ['Salón Mario Illanes FC', 3, 4, 8], ['Confras 2024', 0, 0, 9]],
+      [['Emmanuelson', 9, 9, 4], ["La D'Quince", 3, 8, 7], ['Arsenalgas', 3, 6, 8], ['Generación 2026', 3, 7, 11]],
+    ]);
+    expect(cruces).toEqual({
+      Q1: { local: 'Equipo Malo', visita: 'Arsenalgas' },
+      Q2: { local: 'Deportes Croto', visita: 'AC Sed' },
+      Q3: { local: 'Emmanuelson', visita: 'Centenario FC' },
+      Q4: { local: 'G16', visita: "La D'Quince" },
+      S1: { local: 'Equipo Malo', visita: 'G16' },
+      S2: { local: 'Emmanuelson', visita: 'Deportes Croto' },
+      FO: { local: 'Equipo Malo', visita: 'Emmanuelson' },
+      SP1: { local: 'Generación 2026', visita: 'Real Ebolo' },
+      SP2: { local: 'Confras 2024', visita: 'Salón Mario Illanes FC' },
+      FP: { local: 'Generación 2026', visita: 'Salón Mario Illanes FC' },
+    });
+    expect(ganadorDe(cruces.FO, m.get('FO'))).toBe('Equipo Malo');
+    expect(ganadorDe(cruces.FP, m.get('FP'))).toBe('Salón Mario Illanes FC');
   });
 });
 
