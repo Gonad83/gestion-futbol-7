@@ -168,10 +168,12 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
 
   const enRepaso = repaso !== null && pregunta !== null;
   const respondida = enRepaso && elegida !== null;
-  const iPaso = enRepaso ? pregunta.paso : reloj.paso;
+  const iEstado = enRepaso ? pregunta.paso : reloj.paso;
+  // «Dónde se para» muestra la cancha al terminar el paso anterior: sus zonas y líneas son las de ese paso.
+  const iPaso = enRepaso && pregunta.tipo === 'ubica' ? Math.max(0, iEstado - 1) : iEstado;
   const paso = leccion.pasos[iPaso];
-  const antes = estados[iPaso];
-  const despues = enRepaso && pregunta.tipo === 'ubica' ? antes : estados[iPaso + 1];
+  const antes = estados[iEstado];
+  const despues = enRepaso && pregunta.tipo === 'ubica' ? antes : estados[iEstado + 1];
   const { mov, total } = duraciones[reloj.paso];
   const t = enRepaso
     ? (respondida ? (sinAnimacion ? 1 : revela) : 0)
@@ -300,7 +302,7 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
           </g>
 
           {/* Las tres opciones de la pregunta de repaso. */}
-          {enRepaso && pregunta.opciones.map(([x, y], i) => {
+          {enRepaso && pregunta.opciones.map(({ pos: [x, y] }, i) => {
             const correcta = i === pregunta.correcta;
             const color = !respondida ? DORADO : correcta ? NUESTRO : i === elegida ? RIVAL : '#ffffff';
             const apagada = respondida && !correcta && i !== elegida;
@@ -309,18 +311,27 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
                 key={i}
                 transform={`translate(${sx(x)} ${sy(y)})`}
                 onClick={respondida ? undefined : () => setRepaso({ elegida: i })}
+                onKeyDown={respondida ? undefined : (e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
+                  setRepaso({ elegida: i });
+                }}
+                tabIndex={respondida ? undefined : 0}
                 role={respondida ? undefined : 'button'}
                 aria-label={respondida ? undefined : `Opción ${'ABC'[i]}`}
                 className={respondida ? undefined : 'cursor-pointer'}
                 opacity={apagada ? 0.3 : 1}
               >
-                <circle r="6.5" fill="transparent" />
+                <circle r="5.5" fill="transparent" />
                 <circle r="3.9" fill={color} fillOpacity="0.18" stroke={color} strokeWidth="0.5" strokeDasharray={respondida ? undefined : '1.2 0.8'}>
                   {!respondida && !sinAnimacion && <animate attributeName="r" values="3.6;4.3;3.6" dur="1.6s" repeatCount="indefinite" />}
                 </circle>
-                <text y="1.05" textAnchor="middle" fontSize="3" fontWeight="900" fontFamily="Lexend, system-ui, sans-serif" fill={color}>
-                  {respondida && correcta ? '✓' : respondida && i === elegida ? '✗' : 'ABC'[i]}
-                </text>
+                {/* Al responder, la ficha llega a la correcta: ahí queda solo el círculo, para no taparla. */}
+                {!(respondida && correcta) && (
+                  <text y="1.05" textAnchor="middle" fontSize="3" fontWeight="900" fontFamily="Lexend, system-ui, sans-serif" fill={color}>
+                    {'ABC'[i]}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -374,16 +385,20 @@ export function PizarraAnimada({ leccion, nombres, final, children }: {
         {!enRepaso && <p>{paso.texto}</p>}
         {enRepaso && !respondida && (
           <>
-            <p className="font-headline font-bold text-white">{textoPregunta(pregunta.tipo, pregunta.ficha, nombres)}</p>
+            <p className="text-white/75">{pregunta.situacion}</p>
+            <p className="font-headline font-bold text-white mt-1">{textoPregunta(pregunta.tipo, pregunta.ficha, nombres)}</p>
             <p className="text-sm text-white/55 mt-1">Toca A, B o C en la cancha.</p>
           </>
         )}
         {respondida && (
           <>
             <p className={cn('font-headline font-bold', elegida === pregunta.correcta ? 'text-soccer-green' : 'text-[#f87171]')}>
-              {elegida === pregunta.correcta ? '¡Bien! Era esa.' : `No: era la ${'ABC'[pregunta.correcta]}.`}
+              {elegida === pregunta.correcta ? '¡Bien!' : `No, era la ${'ABC'[pregunta.correcta]}`}
             </p>
-            <p className="mt-1">{paso.texto}</p>
+            {elegida !== pregunta.correcta && (
+              <p className="mt-1 text-white/75"><b className="text-[#f87171]">{'ABC'[elegida]}:</b> {pregunta.opciones[elegida].porque}</p>
+            )}
+            <p className="mt-1"><b className="text-soccer-green">{'ABC'[pregunta.correcta]}:</b> {pregunta.opciones[pregunta.correcta].porque}</p>
             <div className="flex gap-2 mt-3">
               <button type="button" onClick={empezarRepaso} className="flex-1 h-10 rounded-xl text-sm font-bold bg-white/5 text-white/75 hover:bg-white/10 hover:text-white transition-colors">
                 Otra vez
