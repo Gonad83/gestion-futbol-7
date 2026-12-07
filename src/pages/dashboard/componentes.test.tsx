@@ -10,6 +10,7 @@ import { ModalAsistencia } from './ModalAsistencia';
 import { PartidoHero } from './PartidoHero';
 import { AvisoCuota, MosaicosInicio } from './ResumenInicio';
 import { SaludoInicio } from './SaludoInicio';
+import TarjetaCharla from './TarjetaCharla';
 import { TarjetaMvp } from './TarjetaMvp';
 import { TarjetaParticipaciones } from './TarjetaParticipaciones';
 import { TarjetaGoleadores } from './TarjetaGoleadores';
@@ -52,6 +53,19 @@ const llenas: DashboardStats = {
 const votando: DashboardStats = { ...llenas, votingIsOpen: true, openVoteMatchId: 'm0', openVoteMatchDate: '2026-12-13T20:00:00Z', topMvp: [top(ana, 3), top(beto, 2)] };
 
 describe('bloques del panel de inicio', () => {
+  it('charla previa: el jugador ve las jugadas; elegir y compartir es del administrador', () => {
+    vi.stubGlobal('window', { location: { origin: 'https://miclubpro.cl' } });
+    const charla = (ids: string[] | null, admin: boolean) =>
+      dibujar(<TarjetaCharla partido={{ ...llenas.nextMatch!, charla: ids }} puedeEditar={admin} onGuardar={async () => true} />);
+    expect(charla(null, false)).toBe('');
+    expect(charla(null, true)).toContain('Elegir jugadas');
+    const jugador = charla(['1321-senales-presion', '1321-corner-contra'], false);
+    expect(jugador).toContain('/tactica?l=1321-corner-contra');
+    expect(jugador).not.toContain('WhatsApp');
+    expect(charla(['1321-corner-contra'], true)).toContain('Compartir por WhatsApp');
+    vi.unstubAllGlobals();
+  });
+
   it('saludo con el primer nombre y el código de invitación solo si se pasa', () => {
     const html = dibujar(<SaludoInicio nombre="Gonzalo Araos" rol="Capitán" codigo="ABC123" />);
     expect(html).toContain('Gonzalo');

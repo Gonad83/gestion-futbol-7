@@ -13,6 +13,7 @@ import {
   cargarDashboard,
   contarVotos,
   guardarAsistencia,
+  guardarCharla,
   guardarTitular,
   guardarGanadorMvp,
   invitadosDelPartido,
@@ -293,6 +294,20 @@ export function useDashboard(teamId: number | null) {
     }
   };
 
+  /** Guarda las jugadas de la charla previa; devuelve si quedaron guardadas. */
+  const cambiarCharla = async (ids: string[]): Promise<boolean> => {
+    if (!matchId) return false;
+    try {
+      await guardarCharla(matchId, ids);
+      setStats((s) => (s.nextMatch?.id === matchId ? { ...s, nextMatch: { ...s.nextMatch, charla: ids } } : s));
+      aviso.ok(ids.length ? 'Charla guardada. Tu equipo ya la ve en el inicio.' : 'Charla quitada.');
+      return true;
+    } catch (e) {
+      aviso.error('No se pudo guardar la charla: ' + ((e as Error).message || 'revisa tu conexión.'));
+      return false;
+    }
+  };
+
   /** Sube una foto nueva y la deja como portada del equipo; devuelve si quedó guardada. */
   const cambiarPortada = async (archivo: File): Promise<boolean> => {
     if (!teamId) return false;
@@ -310,7 +325,7 @@ export function useDashboard(teamId: number | null) {
   };
 
   return {
-    loading, teamSettings, cambiarTitular, cambiarPortada, stats, myPlayer, myConfirmStatus, confirmingMyStatus, confirmedPlayers,
+    loading, teamSettings, cambiarTitular, cambiarCharla, cambiarPortada, stats, myPlayer, myConfirmStatus, confirmingMyStatus, confirmedPlayers,
     guestsDash, guestInputDash, setGuestInputDash, addingGuestDash, addGuestDash, removeGuestDash,
     showAttendanceModal, setShowAttendanceModal, attendanceList, attendanceLoading,
     guestList, guestInput, setGuestInput, addGuest, sumarInvitado, removeGuest, handleAttendanceChange, openAttendanceModal,

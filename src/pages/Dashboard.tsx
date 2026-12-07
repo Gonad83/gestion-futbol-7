@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useDashboard } from './dashboard/useDashboard';
 import { SaludoInicio } from './dashboard/SaludoInicio';
@@ -10,6 +11,9 @@ import { AvisosCelular } from '../components/AvisosCelular';
 import { PedidosRefuerzo } from './profile/MiRefuerzo';
 import { ModalAsistencia } from './dashboard/ModalAsistencia';
 import { TarjetaTitular } from './dashboard/TarjetaTitular';
+
+// Trae los textos de todas las lecciones: se descarga aparte y solo si hay charla que mostrar.
+const TarjetaCharla = lazy(() => import('./dashboard/TarjetaCharla'));
 
 const ROLES: Record<string, string> = { captain: 'Capitán', subcaptain: 'Subcapitán' };
 
@@ -33,6 +37,9 @@ export default function Dashboard() {
   }
 
   const nombre = d.myPlayer?.name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || '';
+  const partido = d.stats.nextMatch;
+  // Sin la columna en la base (undefined) no se ofrece: no habría dónde guardarla.
+  const hayCharla = partido?.charla !== undefined && partido.event_type !== 'Recreacional' && (isAdmin || Boolean(partido.charla?.length));
   const rol = isAdmin ? 'Capitán' : ROLES[d.myPlayer?.match_role ?? ''] ?? 'Jugador';
 
   return (
@@ -55,6 +62,11 @@ export default function Dashboard() {
             copyForWhatsApp={d.copyForWhatsApp}
             copied={d.copied}
           />
+          {hayCharla && partido && (
+            <Suspense fallback={null}>
+              <TarjetaCharla key={partido.id} partido={partido} puedeEditar={isAdmin} onGuardar={d.cambiarCharla} />
+            </Suspense>
+          )}
           <AvisoCuota stats={d.stats} myPlayer={d.myPlayer} teamSettings={d.teamSettings} />
           {d.myPlayer && <PedidosRefuerzo soloPendientes />}
           {d.myPlayer && <AvisosCelular modo="tarjeta" />}

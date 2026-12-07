@@ -57,6 +57,8 @@ export interface PartidoDash {
   id: string;
   date: string;
   location?: string | null;
+  /** Lecciones de la charla previa (id). */
+  charla?: string[] | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [campo: string]: any;
 }
@@ -514,6 +516,13 @@ export async function guardarAsistencia(matchId: string, playerId: string, estad
 /** Guarda el equipo titular armado a mano para que lo vea todo el equipo (solo el capitán puede). */
 export function guardarTitular(teamId: number, titular: TitularGuardado) {
   return supabase.from('team_settings').update({ titular }).eq('id', teamId);
+}
+
+/** Deja las lecciones de la charla previa en el partido; sin ninguna, la quita. */
+export async function guardarCharla(matchId: string, ids: string[]) {
+  const { data, error } = await supabase.from('matches').update({ charla: ids.length ? ids : null }).eq('id', matchId).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('solo el administrador del equipo puede cambiarla.');
 }
 
 export function guardarGanadorMvp(matchId: string, jugador: JugadorDash, votos: number) {

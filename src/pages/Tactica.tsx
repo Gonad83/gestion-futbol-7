@@ -12,11 +12,10 @@ import {
   BIBLIOGRAFIA, FASES, FORMACIONES, LECCIONES, PUESTOS, faseDe, leccionesDe, modoDe, puestoDe, sirveEn,
   type Fase, type Formacion, type Leccion, type Modo, type Puesto,
 } from '../lib/tactica';
+import { CLAVE_FORMACION, CLAVE_VISTAS, leerFormacion, leerVistas } from '../lib/tacticaGuardado';
 import { cn } from '../lib/utils';
 
-const CLAVE_VISTAS = 'tactica-vistas';
 const CLAVE_PUESTO = 'tactica-puesto';
-const CLAVE_FORMACION = 'tactica-formacion';
 const CLAVE_NOMBRES = 'tactica-nombres';
 
 const ESTILO_FASE: Record<Fase, { icono: LucideIcon; color: string }> = {
@@ -25,30 +24,12 @@ const ESTILO_FASE: Record<Fase, { icono: LucideIcon; color: string }> = {
   defender: { icono: Shield, color: '#ffd08b' },
 };
 
-function leerFormacion(): Formacion {
-  try {
-    const guardada = localStorage.getItem(CLAVE_FORMACION);
-    return FORMACIONES.some((f) => f.id === guardada) ? (guardada as Formacion) : FORMACIONES[0].id;
-  } catch {
-    return FORMACIONES[0].id;
-  }
-}
-
 function leerPuesto(): Puesto | null {
   try {
     const guardado = localStorage.getItem(CLAVE_PUESTO);
     return PUESTOS.some((p) => p.id === guardado) ? (guardado as Puesto) : null;
   } catch {
     return null;
-  }
-}
-
-function leerVistas(): string[] {
-  try {
-    const guardado = JSON.parse(localStorage.getItem(CLAVE_VISTAS) || '[]');
-    return Array.isArray(guardado) ? guardado : [];
-  } catch {
-    return [];
   }
 }
 
