@@ -63,7 +63,15 @@
   .lp .escena .cap-cierre { grid-template-columns: 1fr; }
   .lp .escena .cap-cierre .partido { display: none; }
 }
+/* Celular: el video va arriba (60 % de la pantalla, casi todo el recorte 3:4) y el capítulo abajo.
+   A pantalla completa la tarjeta tapaba la mitad y el recorte dejaba la pelota fuera. */
 @media (max-width: 767px) {
+  .lp .escena { --sv-borde: linear-gradient(#000 80%, transparent); }
+  .lp .escena .sv-lienzo { inset: 0 0 auto; height: 60%; }
+  .lp .escena .sv-gigante { --gigante-top-movil: 13%; }
+  .lp .escena .sv-cap .bajada { display: none; }
+  .lp .escena .sv-cap .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .lp .escena .sv-cap .acciones .btn { min-height: 46px; padding: 0 10px; font-size: .9rem; white-space: normal; text-align: center; line-height: 1.15; }
   .lp .escena .sv-cap { left: 12px; right: 12px; max-width: none; bottom: max(14px, env(safe-area-inset-bottom)); padding: 16px 18px 18px; background: rgba(246, 247, 244, .86); }
   .lp .escena .cap-cierre { left: 12px; right: 12px; padding: 0; background: none; }
   .lp .escena .cap-cierre > div:first-child { padding: 16px 18px 18px; background: rgba(246, 247, 244, .86); }
