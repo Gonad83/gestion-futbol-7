@@ -1,0 +1,74 @@
+/* Escena 3D de la portada (motor en public/escena/scroll-video.js; base en escena-motor.css).
+   El video es claro, así que la escena usa siempre la paleta clara, también con el sistema en modo oscuro. */
+.lp .escena {
+  --bg: #f6f7f4; --tinta: #0d1a14; --mut: #4a5750; --linea: rgba(13, 26, 20, .16); --acento: #0a7d51;
+  --btn: #0a7d51; --btn-txt: #fff; --btn-hover: #086843;
+  --sv-fondo: #efede8; --sv-acento: #0a7d51; --curva: cubic-bezier(.16, 1, .3, 1);
+  color: var(--tinta);
+}
+/* La cabecera fija ocupa 68 px: la escena empieza debajo y el lienzo mide el resto. */
+.lp .escena .sv-escena { top: 68px; height: calc(100svh - 68px); }
+
+/* Palabra gigante: arriba y a la izquierda; la pelota recortada pasa por delante. */
+.lp .escena .sv-gigante {
+  font: 800 clamp(5rem, 19vw, 17rem)/.8 var(--tit); text-transform: uppercase; letter-spacing: -.02em;
+  color: var(--tinta); --gigante-top: 27%; --gigante-top-movil: 22%;
+}
+.lp .escena .sv-gigante:nth-of-type(2) { color: var(--acento); }
+/* En PAREJOS los petos ocupan toda la franja de arriba: con la capa de adelante la palabra quedaba tapada.
+   Ahí la palabra va encima de los petos; en el resto, la pelota pasa por delante de la palabra. */
+.lp .escena .sv-frente { transition: opacity .35s ease; }
+.lp .escena:has(.sv-gigante:nth-of-type(2).is-activo) .sv-frente { opacity: 0; }
+
+/* Capítulo compacto abajo a la izquierda, en vidrio: abajo el video trae pasto y la caja, y sin fondo no se leía. */
+.lp .escena .sv-cap {
+  top: auto; bottom: clamp(24px, 6vh, 64px); translate: 0 24px; max-width: min(520px, 42vw);
+  padding: 22px 26px 24px; border-radius: 10px; background: rgba(246, 247, 244, .74);
+  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 24px 60px -34px rgba(6, 32, 21, .45);
+}
+.lp .escena .sv-cap.is-activo { translate: 0 0; }
+.lp .escena .sobre { display: flex; align-items: center; gap: 10px; color: var(--mut); font-size: .82rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.lp .escena .sobre span { font: 600 .78rem/1 ui-monospace, "SFMono-Regular", Consolas, monospace; color: var(--acento); padding: 4px 7px; border: 1px solid currentColor; border-radius: var(--r); }
+.lp .escena .sv-cap h1 { font-size: clamp(2.4rem, 4.6vw, 4.1rem); margin-top: 12px; }
+.lp .escena .sv-cap h2 { font-size: clamp(2rem, 3.6vw, 3.2rem); margin-top: 12px; }
+.lp .escena .sv-cap p:not(.sobre) { margin-top: 12px; color: var(--mut); font-size: 1.05rem; max-width: 34em; }
+.lp .escena .sv-cap .acciones { margin-top: 22px; }
+
+/* Títulos que suben al activarse el capítulo (una sola curva en todo el sitio). */
+@media (prefers-reduced-motion: no-preference) {
+  .lp .escena .sv-cap :is(h1, h2) { clip-path: inset(0 0 -.2em 0); }
+  .lp .escena .sv-cap :is(h1, h2, .bajada, p:not(.sobre), .acciones) { opacity: 0; translate: 0 .6em; transition: opacity .6s var(--curva), translate .8s var(--curva); }
+  .lp .escena .sv-cap.is-activo :is(h1, h2, .bajada, p:not(.sobre), .acciones) { opacity: 1; translate: 0 0; }
+  .lp .escena .sv-cap.is-activo :is(.bajada, p:not(.sobre)) { transition-delay: .1s; }
+  .lp .escena .sv-cap.is-activo .acciones { transition-delay: .2s; }
+}
+
+/* Cierre: texto a la izquierda y la confirmación interactiva a la derecha. */
+.lp .escena .cap-cierre { right: clamp(16px, 6vw, 96px); max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 48px; align-items: end; padding: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+.lp .escena .cap-cierre > div:first-child { padding: 22px 26px 24px; border-radius: 10px; background: rgba(246, 247, 244, .78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); max-width: 560px; }
+.lp .escena .cap-cierre .partido { position: relative; right: auto; bottom: auto; width: 316px; }
+
+/* Lectura técnica: cambia con cada capítulo. */
+.lp .escena .sv-lectura {
+  position: absolute; z-index: 3; right: clamp(16px, 4vw, 48px); bottom: clamp(20px, 4vh, 40px); margin: 0;
+  font: 500 .74rem/1 ui-monospace, "SFMono-Regular", Consolas, monospace; letter-spacing: .08em; color: var(--mut);
+}
+.lp .escena:has(.cap-cierre.is-activo) .sv-lectura { opacity: 0; }
+
+/* Sin cuadros (cargando o sin red): fondo de respaldo y el primer capítulo visible. */
+.lp .escena .sv-respaldo { position: absolute; inset: 0; z-index: -1; background: linear-gradient(#f3f1ec, #e6e2da); }
+
+@media (max-width: 1020px) {
+  .lp .escena .cap-cierre { grid-template-columns: 1fr; }
+  .lp .escena .cap-cierre .partido { display: none; }
+}
+@media (max-width: 767px) {
+  .lp .escena .sv-cap { left: 12px; right: 12px; max-width: none; bottom: max(14px, env(safe-area-inset-bottom)); padding: 16px 18px 18px; background: rgba(246, 247, 244, .86); }
+  .lp .escena .cap-cierre { left: 12px; right: 12px; padding: 0; background: none; }
+  .lp .escena .cap-cierre > div:first-child { padding: 16px 18px 18px; background: rgba(246, 247, 244, .86); }
+  .lp .escena .sv-cap h1 { font-size: 2.3rem; }
+  .lp .escena .sv-cap h2 { font-size: 1.9rem; }
+  .lp .escena .sv-cap p:not(.sobre) { font-size: .98rem; }
+  .lp .escena .sv-lectura { display: none; }
+}

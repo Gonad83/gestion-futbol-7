@@ -1,0 +1,34 @@
+/* Video que avanza con el scroll: la escena queda fija mientras se recorre la sección.
+   Capas (de atrás hacia adelante): fondo → palabra gigante → producto recortado → capítulos → barra de carga. */
+.sv{position:relative;height:calc(var(--pantallas, 5) * 100svh)}
+.sv-escena{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--sv-fondo, #efe6da);isolation:isolate}
+.sv-lienzo{position:absolute;inset:0;z-index:0;width:100%;height:100%;display:block}
+.sv-frente{z-index:2}
+/* Cierre (data-video-hasta): con el video ya en su último cuadro, la «cámara» se mueve y se acerca.
+   Ambos lienzos llevan la misma transformación, así el producto sigue calzado con el fondo. */
+/* --sv-tamano achica el video dentro de la pantalla (1 = la llena), --sv-base-x/y lo corren y --sv-borde
+   difumina sus bordes contra el fondo de la página (ej.: radial-gradient(...)). */
+.sv-lienzo{translate:calc(var(--sv-base-x, 0vw) + var(--tras, 0) * var(--sv-mover-x, 0vw)) calc(var(--sv-base-y, 0vh) + var(--tras, 0) * var(--sv-mover-y, 0vh));
+  scale:calc(var(--sv-tamano, 1) + var(--tras, 0) * var(--sv-acercar, 0));mask-image:var(--sv-borde, none)}
+.sv-frente[hidden],.sv-sin-video .sv-lienzo{display:none}
+/* Palabra gigante: en la franja de arriba (--gigante-top, por defecto 30 %), donde Flow casi nunca pone el producto,
+   y alineada a la izquierda para que sus primeras letras siempre se lean. El motor la achica si no cabe a lo ancho. */
+.sv-gigante{position:absolute;z-index:1;left:3vw;right:3vw;top:var(--gigante-top, 30%);margin:0;text-align:left;white-space:nowrap;pointer-events:none;opacity:0;
+  translate:calc((.5 - var(--avance, 0)) * 6vw) -50%;transition:opacity .45s ease}
+.sv-gigante.is-activo{opacity:1}
+.sv-cap{position:absolute;z-index:3;left:clamp(16px, 6vw, 96px);top:50%;max-width:min(520px, 42vw);translate:0 calc(-50% + 24px);opacity:0;transition:opacity .5s ease, translate .6s cubic-bezier(.16,1,.3,1);pointer-events:none}
+.sv-cap.is-activo{opacity:1;translate:0 -50%;pointer-events:auto}
+.sv-carga{position:absolute;z-index:4;left:0;right:0;bottom:0;height:3px;background:#0000000f}
+.sv-carga span{display:block;height:100%;background:var(--sv-acento, #3a2418);transform:scaleX(0);transform-origin:left;transition:transform .2s linear}
+.sv-cargado .sv-carga{opacity:0;transition:opacity .6s}
+/* Paradas por capítulo (data-paradas): imán suave que acomoda la página al soltar el scroll */
+html.sv-con-paradas{scroll-snap-type:y proximity}
+/* En pantallas táctiles el imán devolvía el deslizamiento corto a la parada anterior y la página parecía no bajar. */
+@media (pointer:coarse){html.sv-con-paradas{scroll-snap-type:none}}
+.sv-parada{position:absolute;left:0;width:1px;height:1px;scroll-snap-align:start;pointer-events:none}
+@media (max-width:767px){
+  .sv-cap{left:16px;right:16px;top:auto;bottom:max(28px, env(safe-area-inset-bottom));max-width:none;translate:0 24px;padding:18px 20px;border-radius:20px;background:color-mix(in srgb, var(--sv-fondo, #efe6da) 82%, transparent);backdrop-filter:blur(10px)}
+  .sv-cap.is-activo{translate:0 0}
+}
+@media (max-width:767px){.sv-gigante{top:var(--gigante-top-movil, 26%)}}
+@media (prefers-reduced-motion: reduce){.sv-cap{transition:opacity .2s}.sv-gigante{translate:0 -50%}}

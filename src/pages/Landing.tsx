@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './landing.css';
+import './escena-motor.css';
+import './escena.css';
 import { PRECIOS, PREGUNTAS_PORTADA as PREGUNTAS } from '../lib/contenidoPublico';
 
 // Los jugadores, el rival y los montos de la caja son de ejemplo: solo muestran
@@ -69,6 +71,47 @@ function armarEquipos(): [Jugador[], Jugador[]] {
 
 const NOTA_MENSUAL = 'Pago mes a mes, sin permanencia';
 
+// Escena 3D con scroll (skill pagina-scroll-3d; tomas en Clientes/demos/scroll-3d/miclubpro).
+// El video llega a su último cuadro en videoHasta (fracción del recorrido); después queda el cierre.
+// Los tramos calzan con el video: la caída hasta los petos, los petos, la caja y la pelota en la línea.
+const ESCENA = {
+  cuadros: '/escena/cuadros/',
+  motor: '/escena/scroll-video.js?v=1',
+  videoHasta: '.8',
+  tramos: [
+    { palabra: 'Citar', desde: '0', hasta: '.21' },
+    { palabra: 'Parejos', desde: '.21', hasta: '.475' },
+    { palabra: 'Cuotas', desde: '.475', hasta: '.6' },
+    { palabra: 'Juega', desde: '.6', hasta: '.8' },
+    { palabra: 'MiClub', desde: '.8', hasta: undefined },
+  ],
+};
+
+// Carga el motor de la escena. Es un script clásico que recorre las .sv al ejecutarse, así que se agrega
+// después de montar y se quita al salir (la app es una sola página: sin esto, el imán del scroll seguía activo).
+function useMotorEscena(raiz: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const nodo = raiz.current;
+    if (!nodo) return;
+    const script = document.createElement('script');
+    script.src = ESCENA.motor;
+    script.defer = true;
+    document.body.appendChild(script);
+    // Lectura técnica (mono) que cambia con el capítulo activo.
+    const lectura = nodo.querySelector<HTMLElement>('.sv-lectura');
+    const observador = new MutationObserver(() => {
+      const activo = nodo.querySelector<HTMLElement>('.sv-cap.is-activo');
+      if (lectura && activo?.dataset.lectura && lectura.textContent !== activo.dataset.lectura) lectura.textContent = activo.dataset.lectura;
+    });
+    nodo.querySelectorAll('.sv-cap').forEach(c => observador.observe(c, { attributes: true, attributeFilter: ['class'] }));
+    return () => {
+      observador.disconnect();
+      script.remove();
+      document.documentElement.classList.remove('sv-con-paradas');
+    };
+  }, [raiz]);
+}
+
 const FOTO = (id: string, ancho: number) => `https://images.unsplash.com/photo-${id}?w=${ancho}&q=72&auto=format&fit=crop`;
 
 export default function Landing() {
@@ -83,6 +126,8 @@ export default function Landing() {
 
   const confirmados = CONFIRMADOS_INICIO + asistencia.filter((j, i) => j.e === 'va' && ASISTENCIA[i].e === 'falta').length;
   const faltan = asistencia.some(j => j.e === 'falta');
+
+  useMotorEscena(raiz);
 
   // Aparición al bajar. Si el navegador no tiene IntersectionObserver, todo queda visible.
   useEffect(() => {
@@ -174,19 +219,49 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="hero">
-          <h1>Deja de perseguir a tu equipo <em>por WhatsApp.</em></h1>
-          <div className="hero-pie">
-            <div className="hero-txt">
-              <p className="bajada">MiClubPro es la app para organizar tu equipo de fútbol 7: asistencia confirmada, equipos parejos y cuotas al día antes de cada partido. Desde el celular, sin instalar nada.</p>
+        {/* Escena con scroll (motor de public/escena): la pelota cae por la citación, los petos, la caja y la cancha.
+            Los tramos (data-desde/hasta) calzan con el video: ver ESCENA en este archivo. */}
+        <section className="sv escena" data-paradas data-cuadros={ESCENA.cuadros} data-video-hasta={ESCENA.videoHasta} style={{ ['--pantallas' as string]: 9 }} aria-label="Cómo MiClubPro ordena tu equipo">
+          <div className="sv-escena">
+            <canvas className="sv-lienzo" aria-hidden="true" />
+            {ESCENA.tramos.map(t => (
+              <p className="sv-gigante" data-desde={t.desde} data-hasta={t.hasta} aria-hidden="true" key={t.palabra}>{t.palabra}</p>
+            ))}
+            <canvas className="sv-lienzo sv-frente" aria-hidden="true" />
+
+            <article className="sv-cap" data-desde={ESCENA.tramos[0].desde} data-hasta={ESCENA.tramos[0].hasta} data-lectura="01/04 · CITACIÓN · VIERNES 21:00">
+              <p className="sobre"><span>01</span> Asistencia</p>
+              <h1>Deja de perseguir a tu equipo <em>por WhatsApp.</em></h1>
+              <p className="bajada">MiClubPro organiza tu equipo de fútbol 7: asistencia confirmada, equipos parejos y cuotas al día antes de cada partido. Desde el celular, sin instalar nada.</p>
               <div className="acciones">
                 <BotonGratis />
                 <a className="btn btn-linea" href="#armado">Probar el armado</a>
               </div>
-            </div>
-            <figure className="hero-foto">
-              <img src={FOTO('1632300951015-42d7df909581', 1500)} alt="Partido de fútbol amateur en cancha sintética al atardecer, visto desde la reja" width={1500} height={844} fetchPriority="high" />
-            </figure>
+            </article>
+            <article className="sv-cap" data-desde={ESCENA.tramos[1].desde} data-hasta={ESCENA.tramos[1].hasta} data-lectura="02/04 · ARMADO · 7 VS 7">
+              <p className="sobre"><span>02</span> Equipos</p>
+              <h2>Dos equipos parejos en un clic.</h2>
+              <p>Reparte por nivel y posición, con un arquero por lado. Nadie reclama y la lista sale lista para pegar en el grupo.</p>
+            </article>
+            <article className="sv-cap" data-desde={ESCENA.tramos[2].desde} data-hasta={ESCENA.tramos[2].hasta} data-lectura="03/04 · CAJA · 12 DE 14 AL DÍA">
+              <p className="sobre"><span>03</span> Caja</p>
+              <h2>Las cuotas al día, sin cobrar en el grupo.</h2>
+              <p>Cuotas, ingresos y gastos en un solo lugar. Ves quién pagó y quién debe, sin conversaciones incómodas.</p>
+            </article>
+            <article className="sv-cap" data-desde={ESCENA.tramos[3].desde} data-hasta={ESCENA.tramos[3].hasta} data-lectura="04/04 · PARTIDO · CANCHA NORTE">
+              <p className="sobre"><span>04</span> Partido</p>
+              <h2>El viernes se juega.</h2>
+              <p>Que lo demás esté listo el jueves: confirmados, equipos y caja, antes de llegar a la cancha.</p>
+            </article>
+            <article className="sv-cap cap-cierre" data-desde={ESCENA.tramos[4].desde} data-lectura="MICLUBPRO · 1 MES GRATIS">
+              <div>
+                <p className="sobre"><span>Gratis</span> Un mes, sin tarjeta</p>
+                <h2>Tu equipo, ordenado antes del viernes.</h2>
+                <div className="acciones">
+                  <BotonGratis />
+                  <a className="btn btn-linea" href="#pricing">Ver precios</a>
+                </div>
+              </div>
             <div className="partido" aria-label="Ejemplo interactivo de confirmación de asistencia">
               <p className="par-rot">Próximo partido</p>
               <p className="par-tit">vs. Los Leones FC</p>
@@ -207,6 +282,11 @@ export default function Landing() {
               </ul>
               <p className="par-pista">{faltan ? 'Toca a los que faltan para confirmarlos' : 'Listo: ya sabes con quién cuentas'}</p>
             </div>
+            </article>
+
+            <p className="sv-lectura" aria-hidden="true" />
+            <div className="sv-respaldo" aria-hidden="true" />
+            <div className="sv-carga" aria-hidden="true"><span /></div>
           </div>
         </section>
 
