@@ -1,0 +1,42 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@700;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1080px;font:500 40px/1.3 Barlow;color:#0d1a14}
+section{display:none;position:relative;width:1080px;height:1350px;overflow:hidden;background:#f6f7f4;padding:96px 84px}
+section.ver{display:block}
+h1,.n{font-family:"Barlow Condensed";font-weight:800;text-transform:uppercase;letter-spacing:-.02em;line-height:.86}
+h1{font-size:178px}em{font-style:normal;color:#0a7d51}
+.n{font-size:470px;letter-spacing:-.045em;line-height:.8}
+.pie{position:absolute;left:84px;right:84px;bottom:76px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:38px}
+.pie b{color:#0a7d51}.pie span+span{font-weight:500;font-size:34px;opacity:.75}
+.foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sobre{position:relative;z-index:1}
+.glo{width:fit-content;padding:20px 32px;border-radius:34px;background:#e6eae2;margin-bottom:16px;font-size:42px}
+.noche{background:#08110d;color:#eef3ef}.noche em,.noche .pie b{color:#3fe0a3}
+.pasto{background:#0a4a31;color:#fff}.pasto .pie b{color:#3fe0a3}
+svg.p{display:block;width:100%;fill:currentColor}
+.petos{display:grid;grid-template-columns:repeat(7,1fr);gap:26px 22px;color:#0a7d51}.petos .no{color:#d3d9d0}
+#perfil{width:1080px;height:1080px;background:#0b0f15;padding:0}#perfil svg{position:absolute;inset:70px;width:940px;height:940px}
+</style>
+<section id="perfil"></section>
+<section id="p1"><h1>Un grupo de WhatsApp <em><br>no organiza un equipo.</em></h1><div style="margin-top:72px">
+<p class="glo">¿Quién va el viernes?</p><p class="glo" style="margin-left:120px">yo +1</p><p class="glo">¿a qué hora era?</p><p class="glo" style="margin-left:220px;background:#0d1a14;color:#fff">¿alguien pagó la cancha?</p></div>
+<p class="pie"><span>MiClub<b>Pro</b></span><span>miclubpro.cl</span></p></section>
+<section id="p2"><p style="font-size:52px;font-weight:600">¿Quién va el viernes?</p><p class="n" style="margin:70px 0 60px -14px">9/14</p><div class="petos" data-petos="9"></div>
+<p style="margin-top:64px;font-size:46px;max-width:17em">Confirmados con nombre y apellido. Cada jugador responde con un clic desde su correo.</p><p class="pie"><span>MiClub<b>Pro</b></span><span>miclubpro.cl</span></p></section>
+<section id="p3"><img class="foto" src="petos.jpg" style="object-position:47% 50%"><div style="position:absolute;inset:auto 0 0;height:560px;background:linear-gradient(transparent,#f6f7f4 52%)"></div>
+<h1 class="sobre" style="position:absolute;left:84px;bottom:270px;font-size:250px;color:#0a7d51">Parejos</h1><p style="position:absolute;left:84px;bottom:172px;font-size:46px">Dos equipos por nivel y por puesto, en un clic.</p><p class="pie"><span>MiClub<b>Pro</b></span><span>miclubpro.cl</span></p></section>
+<section id="p4" class="pasto"><div id="cancha" style="position:absolute;inset:300px 84px 190px;border:5px solid #ffffffa0;background:repeating-linear-gradient(#127a50 0 60px,#0f6d47 60px 120px)"><i style="position:absolute;left:0;right:0;top:50%;height:5px;margin-top:-2px;background:#ffffffa0"></i><i style="position:absolute;left:50%;top:50%;width:210px;height:210px;margin:-105px;border:5px solid #ffffffa0;border-radius:50%"></i></div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end;font:800 54px/1 'Barlow Condensed';text-transform:uppercase"><span>Equipo A<br><span style="font-size:150px;line-height:.85;color:#3fe0a3">25</span></span><span style="font:500 38px Barlow;text-transform:none;padding-bottom:12px">Mismo nivel total</span><span style="text-align:right">Equipo B<br><span style="font-size:150px;line-height:.85">25</span></span></div><p class="pie"><span>MiClub<b>Pro</b></span><span>miclubpro.cl</span></p></section>
+<section id="p5"><h1>Las cuotas, <br><em>a la vista.</em></h1><p class="n" style="font-size:268px;margin:92px 0 12px -8px;letter-spacing:-.04em">$62.000</p><p style="font-size:42px;opacity:.75;margin-bottom:44px">de $70.000 recibidos este mes</p><div class="petos" data-petos="12" data-medio="1"></div><p style="margin-top:46px;font-size:44px">12 al día, uno abonó y otro debe. Todo a la vista.</p><p class="pie"><span>MiClub<b>Pro</b></span><span>miclubpro.cl</span></p></section>
+<section id="p6" class="noche"><img class="foto" src="linea.jpg" style="object-position:53% 50%;filter:brightness(.82)"><div style="position:absolute;inset:0;background:linear-gradient(#08110de8,#08110d50 45%,#08110d20 62%,#08110df0 92%)"></div>
+<h1 class="sobre" style="font-size:212px">El viernes se juega.</h1><p style="position:absolute;left:84px;bottom:170px;font-size:50px;font-weight:600">Prueba MiClubPro un mes gratis, sin tarjeta.</p><p class="pie"><span>MiClub<b>Pro</b></span><span>miclubpro.cl</span></p></section>
+<script>
+const P='<path d="M11 2c1 8 17 8 18 0l6 2c-1 8 1 12 4 15v21a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V19c3-3 5-7 4-15z"/>',S=x=>`<svg class="p" viewBox="0 0 40 44">${P}${x||''}</svg>`;
+document.querySelectorAll('[data-petos]').forEach(d=>{const n=+d.dataset.petos;for(let i=0;i<14;i++){const m=d.dataset.medio&&i==n;d.innerHTML+=m?`<div style="position:relative"><div class="no">${S()}</div><div style="position:absolute;inset:0;clip-path:inset(60% 0 0)">${S()}</div></div>`:`<div class="${i<n?'':'no'}">${S()}</div>`}});
+const c=document.getElementById('cancha'),pos=[[50,9],[27,20],[73,20],[27,31.5],[73,31.5],[27,42.5],[73,42.5]],A=['CR','DG','TP','MF','SM','RV','IS'],B=['GH','AB','NK','PL','WR','LB','FO'];
+[A,B].forEach((t,k)=>t.forEach((n,i)=>{const[x,y]=pos[i];c.innerHTML+=`<div style="position:absolute;left:${x}%;top:${k?100-y:y}%;width:84px;margin:-46px -42px;color:${k?'#fff':'#3fe0a3'}">${S()}<b style="position:absolute;left:0;right:0;top:38px;text-align:center;font:800 36px/1 'Barlow Condensed';color:#0b2a1d">${n}</b></div>`}));
+fetch('../../../logo/k-solo-c.svg').then(r=>r.text()).then(t=>perfil.innerHTML=t.replace(/<rect[^>]*>/,''));
+(document.getElementById(new URLSearchParams(location.search).get('p'))||p1).classList.add('ver');
+</script></html>
