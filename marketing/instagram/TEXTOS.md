@@ -4,19 +4,18 @@ Las imágenes salen de `fuentes/piezas.html` (se regeneran con `sh marketing/ins
 
 ## Perfil
 
-- **Usuario:** `miclubpro` (el 10/12/2026 no tenía perfil público). Alternativas: `miclubpro.cl`, `miclubpro.app`.
+- **Usuario:** [`miclubpro.app`](https://www.instagram.com/miclubpro.app/) (cuenta creada el 10/12/2026).
 - **Nombre:** MiClubPro | App de fútbol 7
 - **Categoría:** Aplicación o sitio web. Cuenta profesional → Empresa.
 - **Correo:** hola@miclubpro.cl
-- **Enlace:** https://miclubpro.cl/?utm_source=instagram&utm_medium=bio
+- **Enlace:** https://miclubpro.cl/?utm_source=instagram&utm_medium=bio (solo se puede agregar desde la app del teléfono)
 - **Foto:** `perfil.png`
 - **Biografía** (máximo 150 caracteres):
 
 ```
 Organiza tu equipo de fútbol 7 ⚽
 Asistencia, equipos parejos y cuotas al día
-Sin instalar nada 🇨🇱
-1 mes gratis 👇
+1 mes gratis 👉 miclubpro.cl
 ```
 
 ## Publicaciones, en este orden

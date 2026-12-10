@@ -381,6 +381,7 @@ export default function Landing() {
           <Link to="/terminos-de-servicio">Términos</Link>
           <Link to="/politica-de-privacidad">Privacidad</Link>
           <Link to="/seguridad">Seguridad</Link>
+          <a href="https://www.instagram.com/miclubpro.app/" target="_blank" rel="noopener">Instagram</a>
         </nav>
         <p className="pie-legal">© 2026 MiClubPro.cl</p>
       </div>

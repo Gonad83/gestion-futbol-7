@@ -107,6 +107,7 @@ const ORGANIZACION = {
   name: MARCA,
   url: `${SITIO}/`,
   logo: `${SITIO}/logo.png`,
+  sameAs: ['https://www.instagram.com/miclubpro.app/'],
   email: 'hola@miclubpro.cl',
   telephone: '+56957561136',
   contactPoint: {
