@@ -11,8 +11,8 @@
 
 /* Palabra gigante: arriba y a la izquierda; la pelota recortada pasa por delante. */
 .lp .escena .sv-gigante {
-  font: 800 clamp(5rem, 19vw, 17rem)/.8 var(--tit); text-transform: uppercase; letter-spacing: -.02em;
-  color: var(--tinta); --gigante-top: 27%; --gigante-top-movil: 22%;
+  font: 800 clamp(5rem, min(19vw, 34svh), 17rem)/.8 var(--tit); text-transform: uppercase; letter-spacing: -.02em;
+  color: var(--tinta); --gigante-top: 21%; --gigante-top-movil: 22%;
 }
 .lp .escena .sv-gigante:nth-of-type(2) { color: var(--acento); }
 /* En PAREJOS los petos ocupan toda la franja de arriba: con la capa de adelante la palabra quedaba tapada.
@@ -30,7 +30,7 @@
 .lp .escena .sv-cap.is-activo { translate: 0 0; }
 .lp .escena .sobre { display: flex; align-items: center; gap: 10px; color: var(--mut); font-size: .82rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .lp .escena .sobre span { font: 600 .78rem/1 ui-monospace, "SFMono-Regular", Consolas, monospace; color: var(--acento); padding: 4px 7px; border: 1px solid currentColor; border-radius: var(--r); }
-.lp .escena .sv-cap h1 { font-size: clamp(2.4rem, 4.6vw, 4.1rem); margin-top: 12px; }
+.lp .escena .sv-cap h1 { font-size: clamp(2.3rem, min(4.2vw, 6.6svh), 3.9rem); margin-top: 12px; }
 .lp .escena .sv-cap h2 { font-size: clamp(2rem, 3.6vw, 3.2rem); margin-top: 12px; }
 .lp .escena .sv-cap p:not(.sobre) { margin-top: 12px; color: var(--mut); font-size: 1.05rem; max-width: 34em; }
 .lp .escena .sv-cap .acciones { margin-top: 22px; }
