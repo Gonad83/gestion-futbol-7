@@ -40,7 +40,7 @@ export default function Layout() {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isLogoZoomed, setIsLogoZoomed] = useState(false);
-  const [teamSettings, setTeamSettings] = useState({ team_name: '', logo_url: '', join_code: '', plan: '', planGuardado: '', tier: '', venceEl: '' });
+  const [teamSettings, setTeamSettings] = useState({ team_name: '', logo_url: '', join_code: '', plan: '', planGuardado: '', venceEl: '' });
 
   useEffect(() => {
     if (!teamId) return;
@@ -59,7 +59,6 @@ export default function Layout() {
             // plan es el que rige hoy; planGuardado, el que se pagó (sirve para ofrecer la renovación).
             plan: planVigente(data.plan, data.plan_expires_at),
             planGuardado: data.plan || 'free',
-            tier: data.tier || '',
             venceEl: data.plan_expires_at || '',
           });
         }
@@ -77,7 +76,7 @@ export default function Layout() {
   const diasPlan = teamSettings.planGuardado !== 'free' ? diasParaVencer(teamSettings.venceEl || null) : null;
   const avisoRenovacion = isAdmin && !esSuperAdmin(user?.email) && diasPlan !== null && diasPlan <= 7;
   const enlaceRenovar = `/checkout?${new URLSearchParams({
-    plan: teamSettings.tier === 'elite' ? 'elite' : 'pro',
+    plan: 'pro',
     cycle: teamSettings.planGuardado === 'annual' ? 'anual' : 'mensual',
     email: user?.email || '',
     team: teamSettings.team_name,

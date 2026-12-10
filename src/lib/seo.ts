@@ -1,4 +1,4 @@
-import { MONTOS, PREGUNTAS_FRECUENTES, PREGUNTAS_PORTADA } from './contenidoPublico';
+import { JUGADORES_PRO, MONTOS, PREGUNTAS_FRECUENTES, PREGUNTAS_PORTADA } from './contenidoPublico';
 
 /**
  * Lo que los buscadores (Google, Bing) y los asistentes con IA (ChatGPT,
@@ -160,10 +160,8 @@ const APLICACION = {
   publisher: { '@id': `${SITIO}/#organizacion` },
   offers: [
     oferta('Starter', 0, 'P1M', 'Un mes gratis, sin tarjeta: 1 equipo, 10 jugadores y 4 invitados.'),
-    oferta('Pro mensual', MONTOS.pro.mensual, 'P1M', '1 equipo, hasta 14 jugadores.'),
-    oferta('Pro anual', MONTOS.pro.anual, 'P1Y', '1 equipo, hasta 14 jugadores. Pago anual con 20% de descuento.'),
-    oferta('Elite mensual', MONTOS.elite.mensual, 'P1M', 'Jugadores ilimitados y gestión de liga.'),
-    oferta('Elite anual', MONTOS.elite.anual, 'P1Y', 'Jugadores ilimitados y gestión de liga. Pago anual con 20% de descuento.'),
+    oferta('Pro mensual', MONTOS.pro.mensual, 'P1M', `1 equipo, hasta ${JUGADORES_PRO} jugadores.`),
+    oferta('Pro anual', MONTOS.pro.anual, 'P1Y', `1 equipo, hasta ${JUGADORES_PRO} jugadores. Pago anual con 20% de descuento.`),
   ],
 };
 

@@ -6,7 +6,7 @@ import './escena.css';
 import Armado from './landing/Armado';
 import { Caja, Mvp } from './landing/Funciones';
 import { useAvance } from './landing/useAvance';
-import { PRECIOS, PREGUNTAS_PORTADA as PREGUNTAS } from '../lib/contenidoPublico';
+import { JUGADORES_PRO, PASE_TORNEO, PRECIOS, PREGUNTAS_PORTADA as PREGUNTAS } from '../lib/contenidoPublico';
 
 // Los jugadores, el rival y los montos de la caja son de ejemplo: solo muestran
 // cómo se ve la app. Los precios de los planes sí son los reales y deben
@@ -32,6 +32,9 @@ const CRUCES: { quien: string; pregunta: string; ruido: string[]; dato: string; 
   { quien: 'Nico', pregunta: '¿Somos 13 o 14?', ruido: ['falta uno', '👍'], dato: '7 vs 7', texto: 'equipos armados por nivel y posición' },
   { quien: 'Sergio', pregunta: '¿Alguien pagó la cancha?', ruido: ['después te transfiero'], dato: '2', texto: 'cuotas pendientes, y sabes de quién' },
 ];
+
+// El Pase Torneo aún no se vende: el botón solo deja el interés por WhatsApp.
+const AVISO_TORNEO = 'https://wa.me/56957561136?text=' + encodeURIComponent('Hola, organizo torneos y quiero que me avisen cuando salga el Pase Torneo de MiClubPro.');
 
 const NOTA_MENSUAL = 'Pago mes a mes, sin permanencia';
 
@@ -287,7 +290,7 @@ export default function Landing() {
           <div className="pre-cab">
             <div>
               <h2 data-rev><span>Un plan por equipo, no por jugador.</span></h2>
-              <p className="cab-p">Con el plantel completo, el plan Pro sale menos de $400 por jugador al mes.</p>
+              <p className="cab-p">Con el plantel completo, el plan Pro sale cerca de $200 por jugador al mes.</p>
             </div>
             <div className={`periodo es-${ciclo}`} role="group" aria-label="Forma de pago">
               <button type="button" aria-pressed={ciclo === 'mensual'} onClick={() => setCiclo('mensual')}>Mensual</button>
@@ -312,12 +315,12 @@ export default function Landing() {
             </article>
             <article className="plan plan-top">
               <h3>Pro</h3>
-              <p className="plan-para">1 equipo, hasta 14 jugadores</p>
+              <p className="plan-para">1 equipo, hasta {JUGADORES_PRO} jugadores</p>
               <p className="precio"><strong key={ciclo}>{PRECIOS.pro[ciclo]}</strong><span>/mes</span></p>
               <p className="plan-nota">{ciclo === 'anual' ? PRECIOS.pro.notaAnual : NOTA_MENSUAL}</p>
               <a className="btn btn-verde" href={`/checkout?plan=pro&cycle=${ciclo}`}>Empezar con Pro</a>
               <ul>
-                <li>Titulares y suplentes: hasta 14</li>
+                <li>Titulares y suplentes: hasta {JUGADORES_PRO}</li>
                 <li>Armado por posición y nivel</li>
                 <li>Confirmación automática por correo</li>
                 <li>Caja con morosos al instante</li>
@@ -326,22 +329,21 @@ export default function Landing() {
               </ul>
             </article>
             <article className="plan">
-              <h3>Elite</h3>
-              <p className="plan-para">Para quien maneja una liga</p>
-              <p className="precio"><strong key={ciclo}>{PRECIOS.elite[ciclo]}</strong><span>/mes</span></p>
-              <p className="plan-nota">{ciclo === 'anual' ? PRECIOS.elite.notaAnual : NOTA_MENSUAL}</p>
-              <a className="btn btn-linea" href={`/checkout?plan=elite&cycle=${ciclo}`}>Empezar con Elite</a>
+              <h3>Torneo</h3>
+              <p className="plan-para">Para quien organiza un campeonato</p>
+              <p className="precio"><strong>{PASE_TORNEO.precio}</strong><span>/torneo</span></p>
+              <p className="plan-nota">Próximamente · un solo pago</p>
+              <a className="btn btn-linea" href={AVISO_TORNEO} target="_blank" rel="noopener noreferrer">Avísame cuando salga</a>
               <ul>
-                <li>Todo lo del plan Pro</li>
-                <li>Jugadores ilimitados</li>
-                <li>Toda tu liga en un solo panel</li>
-                <li>Ranking MVP histórico del torneo</li>
-                <li>Arena: cruces y fixtures automáticos</li>
-                <li>Soporte prioritario</li>
+                <li>Hasta {PASE_TORNEO.equipos} equipos, sin costo para ellos</li>
+                <li>Inscripción con un enlace</li>
+                <li>Fixture por cancha y horario</li>
+                <li>Tabla y llaves automáticas</li>
+                <li>Página pública con los resultados</li>
               </ul>
             </article>
           </div>
-          <p className="pre-pie">Valores en pesos chilenos. Sin contrato: cambias de plan o cancelas cuando quieras.</p>
+          <p className="pre-pie">Valores en pesos chilenos. Sin contrato: cancelas cuando quieras.</p>
         </section>
 
         <section className="bloque" id="preguntas">

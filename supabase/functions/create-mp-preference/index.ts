@@ -15,10 +15,6 @@ const PLANES: Record<string, Record<string, { monto: number; titulo: string }>> 
     mensual: { monto: 4990, titulo: 'MiClubPro: Plan Pro Mensual' },
     anual: { monto: 47880, titulo: 'MiClubPro: Plan Pro Anual' },
   },
-  elite: {
-    mensual: { monto: 9990, titulo: 'MiClubPro: Plan Elite Mensual' },
-    anual: { monto: 95880, titulo: 'MiClubPro: Plan Elite Anual' },
-  },
 };
 
 serve(async (req) => {

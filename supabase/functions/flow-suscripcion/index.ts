@@ -42,7 +42,8 @@ Deno.serve(async (req) => {
 
   try {
     const { plan, origin, payer } = await req.json();
-    if (plan !== 'pro' && plan !== 'elite') return json({ error: 'Plan no válido' }, 400);
+    // Elite dejó de venderse; quien ya lo tenga sigue con su suscripción en Flow.
+    if (plan !== 'pro') return json({ error: 'Plan no válido' }, 400);
     const email = String(payer?.email ?? '').trim().toLowerCase();
     const nombre = String(payer?.name ?? '').trim().slice(0, 80);
     const equipo = String(payer?.teamName ?? '').trim().slice(0, 80);

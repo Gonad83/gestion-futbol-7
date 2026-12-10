@@ -27,7 +27,6 @@ const Temporada = lazy(() => import('./pages/Temporada'));
 const Vote = lazy(() => import('./pages/Vote'));
 const PaymentSuccess = lazy(() => import('./pages/PaymentSuccess'));
 const RegisterCaptain = lazy(() => import('./pages/RegisterCaptain'));
-const TeamSelection = lazy(() => import('./pages/TeamSelection'));
 const Arena = lazy(() => import('./pages/Arena'));
 const SuperAdmin = lazy(() => import('./pages/SuperAdmin'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
@@ -104,7 +103,7 @@ function App() {
           <Route path="/checkout" element={<Checkout />} />
 
           <Route element={<ProtectedRoute />}>
-            <Route path="/teams" element={<TeamSelection />} />
+            <Route path="/teams" element={<Navigate to="/dashboard" replace />} />
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/players" element={<Players />} />

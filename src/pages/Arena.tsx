@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase, withTimeout } from '../lib/supabase';
 import {
   RefreshCw, Save, CheckCircle2, RotateCcw, MapPin, Clock, Users,
-  Swords, Globe, Plus, X, Check, Filter, Trophy, CreditCard, Star,
+  Swords, Globe, Plus, X, Check, Filter, Trophy, Star,
 } from 'lucide-react';
 import { Lamina } from '../components/Lamina';
 import { useAuth } from '../hooks/useAuth';
@@ -38,7 +38,6 @@ const REGIONS_CL = [
   'Los Ríos','Los Lagos','Aysén','Magallanes',
 ];
 const LS_KEY = 'arena_lineup_v2';
-const clp = (n: number) => n === 0 ? 'Gratis' : `$${Math.round(n).toLocaleString('es-CL')}`;
 
 /* ─── helpers ───────────────────────────────────────────────── */
 
@@ -61,7 +60,6 @@ function pitchPos(idx: number, formation: string): React.CSSProperties {
 }
 
 type SwapTarget = { type: 'starter' | 'bench'; idx: number } | null;
-type ArenaTab = 'amistosos' | 'torneos';
 
 const fmtDate = (d: string) => {
   try { return format(new Date(d + 'T12:00:00'), "EEE d MMM", { locale: es }); }
@@ -73,18 +71,6 @@ const reqBadge: Record<string, { label: string; cls: string }> = {
   challenged: { label: 'Desafiado',  cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
   matched:    { label: 'Confirmado', cls: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
   cancelled:  { label: 'Cancelado',  cls: 'bg-red-500/10 text-red-400 border-red-500/20' },
-};
-const tourBadge: Record<string, { label: string; cls: string }> = {
-  open:      { label: 'Inscripciones abiertas', cls: 'bg-soccer-green/15 text-soccer-green border-soccer-green/30' },
-  full:      { label: 'Completo',               cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-  ongoing:   { label: 'En curso',               cls: 'bg-blue-500/15 text-blue-400 border-blue-500/30' },
-  finished:  { label: 'Finalizado',             cls: 'bg-slate-500/15 text-slate-400 border-slate-500/20' },
-  cancelled: { label: 'Cancelado',              cls: 'bg-red-500/10 text-red-400 border-red-500/20' },
-};
-const regBadge: Record<string, { label: string; cls: string }> = {
-  pending:   { label: 'Pendiente',   cls: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
-  confirmed: { label: 'Confirmado',  cls: 'bg-soccer-green/15 text-soccer-green border-soccer-green/30' },
-  rejected:  { label: 'Rechazado',   cls: 'bg-red-500/10 text-red-400 border-red-500/20' },
 };
 
 /* ─── ficha del rival ───────────────────────────────────────── */
@@ -328,9 +314,8 @@ function FichaRival({ equipo, jugadores, formato, solicitud, onDesafiar, onCerra
 
 /* ─── component ─────────────────────────────────────────────── */
 export default function Arena() {
-  const { isAdmin, isMatchmaker, teamId } = useAuth();
+  const { isMatchmaker, teamId } = useAuth();
   const titulosMvp = useTitulosMvp();
-  const [arenaTab, setArenaTab] = useState<ArenaTab>('amistosos');
 
   /* ── Formation builder state ── */
   const [allPlayers,   setAllPlayers]   = useState<any[]>([]);
@@ -360,25 +345,7 @@ export default function Arena() {
   const [rival,        setRival]        = useState<{ equipo: any; formato: string; solicitud?: any } | null>(null);
   const [sala,         setSala]         = useState<any | null>(null);
 
-  /* ── Torneos state ── */
-  const [myTournaments,  setMyTournaments]  = useState<any[]>([]);
-  const [openTournaments,setOpenTournaments]= useState<any[]>([]);
-  const [myRegs,         setMyRegs]         = useState<any[]>([]);
-  const [tourFilterFmt,  setTourFilterFmt]  = useState('Todos');
-  const [tourFilterRegion,setTourFilterRegion] = useState('Todas');
-  const [tourFilterCity, setTourFilterCity] = useState('');
-  const [tourFilterCommune,setTourFilterCommune] = useState('');
-  const [tourFilterAge,  setTourFilterAge]  = useState('Todos');
-  const [showTourForm,   setShowTourForm]   = useState(false);
-  const [creatingTour,   setCreatingTour]   = useState(false);
-  const [expandedTour,   setExpandedTour]   = useState<string | null>(null);
-  const [tourRegs,       setTourRegs]       = useState<Record<string, any[]>>({});
-  const [tourForm,       setTourForm]       = useState({
-    name: '', description: '', date: '', location: '', city: '', commune: '', region: 'Región Metropolitana',
-    format: '7vs7', age_range: 'Open', max_teams: '8', entry_fee: '0', payment_info: '',
-  });
-
-  useEffect(() => { if (teamId) { fetchData(); fetchFriendlies(); fetchTournaments(); } }, [teamId]);
+  useEffect(() => { if (teamId) { fetchData(); fetchFriendlies(); } }, [teamId]);
 
   /* ── Formation builder ── */
   const fetchData = async () => {
@@ -473,77 +440,6 @@ export default function Arena() {
   const handleRejectReq  = async (id: string) => { await supabase.from('friendly_requests').update({ status: 'open', challenger_team_id: null }).eq('id', id); fetchFriendlies(); };
   const handleCancelReq  = async (id: string) => { if (!(await confirmar('¿Cancelar solicitud?'))) return; await supabase.from('friendly_requests').update({ status: 'cancelled' }).eq('id', id); fetchFriendlies(); };
 
-  /* ── Torneos ── */
-  const fetchTournaments = async () => {
-    if (!teamId) return;
-    const [mine, open, regs] = await Promise.all([
-      supabase.from('tournaments').select('*').eq('organizer_team_id', teamId).neq('status', 'cancelled').order('date'),
-      supabase.from('tournaments').select('*, organizer:organizer_team_id(team_name,city,commune,region,age_range,preferred_format,logo_url)').eq('status', 'open').order('date'),
-      supabase.from('tournament_registrations').select('*, tournament:tournament_id(name,date,format,entry_fee,payment_info)').eq('team_id', teamId),
-    ]);
-    setMyTournaments(mine.data || []);
-    setOpenTournaments((open.data || []).filter((t: any) => t.organizer_team_id !== teamId));
-    setMyRegs(regs.data || []);
-  };
-
-  const fetchTourRegs = async (tourId: string) => {
-    const { data } = await supabase.from('tournament_registrations')
-      .select('*, team:team_id(team_name,city,commune,region,age_range,preferred_format,logo_url)').eq('tournament_id', tourId).order('registered_at');
-    setTourRegs(prev => ({ ...prev, [tourId]: data || [] }));
-  };
-
-  const handleCreateTournament = async (e: React.FormEvent) => {
-    e.preventDefault(); setCreatingTour(true);
-    try {
-      const { error } = await supabase.from('tournaments').insert([{
-        organizer_team_id: teamId,
-        name: tourForm.name, description: tourForm.description || null,
-        date: tourForm.date, location: tourForm.location,
-        city: tourForm.city || null, commune: tourForm.commune || null, region: tourForm.region || null,
-        format: tourForm.format, age_range: tourForm.age_range,
-        max_teams: parseInt(tourForm.max_teams) || 8,
-        entry_fee: parseInt(tourForm.entry_fee) || 0,
-        payment_info: tourForm.payment_info || null,
-        status: 'open',
-      }]);
-      if (error) throw error;
-      setTourForm({ name: '', description: '', date: '', location: '', city: '', commune: '', region: 'Región Metropolitana', format: '7vs7', age_range: 'Open', max_teams: '8', entry_fee: '0', payment_info: '' });
-      setShowTourForm(false); fetchTournaments();
-    } catch (err: any) { aviso.error('Error: ' + err.message); }
-    finally { setCreatingTour(false); }
-  };
-
-  const handleRegister = async (tourId: string, entryFee: number, paymentInfo: string) => {
-    if (!isAdmin) return;
-    const msg = entryFee > 0
-      ? `Inscripción: ${clp(entryFee)}\n\nInfo de pago:\n${paymentInfo || 'El organizador te dará los datos.'}\n\n¿Confirmar inscripción?`
-      : '¿Confirmar inscripción gratuita?';
-    if (!(await confirmar(msg))) return;
-    const { error } = await supabase.from('tournament_registrations').insert([{ tournament_id: tourId, team_id: teamId, status: 'pending' }]);
-    if (error) { aviso.error(error.code === '23505' ? 'Ya estás inscrito en este torneo.' : 'Error: ' + error.message); return; }
-    fetchTournaments();
-  };
-
-  const handleWithdraw = async (regId: string) => {
-    if (!(await confirmar('¿Retirar la inscripción?'))) return;
-    await supabase.from('tournament_registrations').delete().eq('id', regId);
-    fetchTournaments();
-  };
-
-  const handleConfirmReg = async (regId: string) => { await supabase.from('tournament_registrations').update({ status: 'confirmed' }).eq('id', regId); fetchTourRegs(expandedTour!); };
-  const handleRejectReg  = async (regId: string) => { await supabase.from('tournament_registrations').update({ status: 'rejected' }).eq('id', regId); fetchTourRegs(expandedTour!); };
-
-  const handleExpandTour = (id: string) => {
-    if (expandedTour === id) { setExpandedTour(null); return; }
-    setExpandedTour(id); fetchTourRegs(id);
-  };
-
-  const handleCloseTournament = async (id: string, newStatus: string) => {
-    if (!(await confirmar(`¿Cambiar estado a "${newStatus}"?`))) return;
-    await supabase.from('tournaments').update({ status: newStatus }).eq('id', id);
-    fetchTournaments();
-  };
-
   /* ── Formation builder handlers ── */
   const applyFormation = (f: string) => {
     setFormation(f); setSwap(null); setSaved(false);
@@ -623,14 +519,6 @@ export default function Arena() {
     const ageOk = filterAge === 'Todos' || team.age_range === filterAge;
     return formatOk && regionOk && cityOk && communeOk && ageOk;
   });
-  const filteredTournaments = openTournaments.filter(t => {
-    const formatOk = tourFilterFmt === 'Todos' || t.format === tourFilterFmt;
-    const regionOk = tourFilterRegion === 'Todas' || t.region === tourFilterRegion || t.organizer?.region === tourFilterRegion;
-    const cityOk = textMatch(t.city || t.organizer?.city, tourFilterCity);
-    const communeOk = textMatch(t.commune || t.organizer?.commune, tourFilterCommune);
-    const ageOk = tourFilterAge === 'Todos' || t.age_range === tourFilterAge;
-    return formatOk && regionOk && cityOk && communeOk && ageOk;
-  });
 
   const cardStyle   = { background: '#1c2026', border: '1px solid rgba(255,255,255,0.05)' };
   const headerStyle = { background: 'rgba(0,0,0,0.25)', borderBottom: '1px solid rgba(255,255,255,0.05)' };
@@ -642,29 +530,15 @@ export default function Arena() {
       <div className="mb-5">
         <p className="text-[11px] font-black uppercase tracking-[0.25em] text-soccer-green/70 mb-1">Club Pro</p>
         <h1 className="font-headline text-3xl font-black text-white tracking-tight italic uppercase">Arena</h1>
-        <p className="text-white/50 text-xs mt-1">Conecta con otros equipos, juega amistosos y participa en torneos</p>
+        <p className="text-white/50 text-xs mt-1">Conecta con otros equipos y juega amistosos</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
-        {/* ══ LEFT: Amistosos / Torneos ══ */}
+        {/* ══ LEFT: Amistosos ══ */}
         <div className="space-y-5">
 
-          {/* Tab switcher */}
-          <div className="flex gap-1 p-1 rounded-2xl" style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            {([['amistosos', <Swords size={14} />, 'Amistosos'], ['torneos', <Trophy size={14} />, 'Torneos']] as const).map(([tab, icon, label]) => (
-              <button key={tab} onClick={() => setArenaTab(tab as ArenaTab)}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-black transition-all"
-                style={arenaTab === tab
-                  ? { background: '#1c2026', color: '#44f3a9', border: '1px solid rgba(68,243,169,0.2)' }
-                  : { color: 'rgba(255,255,255,0.3)' }}>
-                {icon}{label}
-              </button>
-            ))}
-          </div>
-
-          {/* ══════ TAB: AMISTOSOS ══════ */}
-          {arenaTab === 'amistosos' && (
+          {/* ══════ AMISTOSOS ══════ */}
             <>
               {/* My requests */}
               {isMatchmaker && (
@@ -848,257 +722,6 @@ export default function Arena() {
                 )}
               </div>
             </>
-          )}
-
-          {/* ══════ TAB: TORNEOS ══════ */}
-          {arenaTab === 'torneos' && (
-            <>
-              {/* My organized tournaments */}
-              {isAdmin && (
-                <div className="rounded-2xl overflow-hidden" style={cardStyle}>
-                  <div className="px-5 py-4 flex items-center gap-3" style={headerStyle}>
-                    <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: 'rgba(255,208,139,0.1)', color: '#ffd08b' }}><Trophy size={16} /></div>
-                    <div><p className="text-sm font-black text-white">Mis Torneos</p><p className="text-[11px] text-white/50">Torneos que organizas</p></div>
-                    {!showTourForm && (
-                      <button onClick={() => setShowTourForm(true)} className="ml-auto flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-xl"
-                        style={{ background: 'rgba(255,208,139,0.1)', color: '#ffd08b', border: '1px solid rgba(255,208,139,0.2)' }}>
-                        <Plus size={13} /> Crear
-                      </button>
-                    )}
-                  </div>
-
-                  {showTourForm && (
-                    <form onSubmit={handleCreateTournament} className="p-5 space-y-3 border-b" style={divStyle}>
-                      <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Nombre del torneo</label>
-                        <input type="text" required className="input-field text-sm" placeholder="Copa de Verano 2026" value={tourForm.name} onChange={e => setTourForm(f => ({ ...f, name: e.target.value }))} /></div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Fecha</label>
-                          <input type="date" required className="input-field text-sm" value={tourForm.date} onChange={e => setTourForm(f => ({ ...f, date: e.target.value }))} /></div>
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Formato</label>
-                          <select className="input-field bg-slate-900 text-sm" value={tourForm.format} onChange={e => setTourForm(f => ({ ...f, format: e.target.value }))}>
-                            <option>5vs5</option><option>7vs7</option><option>11vs11</option>
-                          </select></div>
-                      </div>
-                      <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Cancha / Lugar</label>
-                        <input type="text" required className="input-field text-sm" placeholder="Estadio / Complejo" value={tourForm.location} onChange={e => setTourForm(f => ({ ...f, location: e.target.value }))} /></div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Ciudad</label>
-                          <input type="text" className="input-field text-sm" placeholder="Santiago" value={tourForm.city} onChange={e => setTourForm(f => ({ ...f, city: e.target.value }))} /></div>
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Comuna</label>
-                          <input type="text" className="input-field text-sm" placeholder="Las Condes" value={tourForm.commune} onChange={e => setTourForm(f => ({ ...f, commune: e.target.value }))} /></div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Region</label>
-                          <select className="input-field bg-slate-900 text-sm" value={tourForm.region} onChange={e => setTourForm(f => ({ ...f, region: e.target.value }))}>
-                            {REGIONS_CL.filter(r => r !== 'Todas').map(r => <option key={r}>{r}</option>)}
-                          </select></div>
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Rango Etario</label>
-                          <select className="input-field bg-slate-900 text-sm" value={tourForm.age_range} onChange={e => setTourForm(f => ({ ...f, age_range: e.target.value }))}>
-                            {AGE_RANGES.map(r => <option key={r}>{r}</option>)}
-                          </select></div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Cupos (nº equipos)</label>
-                          <input type="number" min="2" max="64" required className="input-field text-sm" value={tourForm.max_teams} onChange={e => setTourForm(f => ({ ...f, max_teams: e.target.value }))} /></div>
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Inscripción (CLP)</label>
-                          <input type="number" min="0" required className="input-field text-sm" placeholder="0 = Gratis" value={tourForm.entry_fee} onChange={e => setTourForm(f => ({ ...f, entry_fee: e.target.value }))} /></div>
-                      </div>
-                      {parseInt(tourForm.entry_fee) > 0 && (
-                        <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Datos de transferencia</label>
-                          <textarea className="input-field resize-none text-sm" rows={2} placeholder="Banco, Nº cuenta, RUT, nombre…" value={tourForm.payment_info} onChange={e => setTourForm(f => ({ ...f, payment_info: e.target.value }))} /></div>
-                      )}
-                      <div><label className="block text-[11px] font-bold uppercase tracking-wider text-white/50 mb-1.5">Descripción (opcional)</label>
-                        <input type="text" className="input-field text-sm" placeholder="Bases, reglas, premios…" value={tourForm.description} onChange={e => setTourForm(f => ({ ...f, description: e.target.value }))} /></div>
-                      <div className="flex gap-2 pt-1">
-                        <button type="submit" disabled={creatingTour} className="btn-primary flex-1 py-2 text-sm">
-                          {creatingTour ? 'Creando...' : <><Trophy size={13} className="inline mr-1" />Crear Torneo</>}
-                        </button>
-                        <button type="button" onClick={() => setShowTourForm(false)} className="px-4 py-2 rounded-xl text-white/40 hover:text-white transition-colors" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}><X size={14} /></button>
-                      </div>
-                    </form>
-                  )}
-
-                  {myTournaments.length === 0 && !showTourForm ? (
-                    <div className="px-5 py-8 text-center"><Trophy size={28} className="mx-auto text-white/10 mb-2" /><p className="text-white/50 text-xs">No has creado torneos aún.</p></div>
-                  ) : (
-                    <div className="divide-y" style={divStyle}>
-                      {myTournaments.map(t => {
-                        const badge = tourBadge[t.status] || tourBadge.open;
-                        const regs  = tourRegs[t.id] || [];
-                        const isExp = expandedTour === t.id;
-                        return (
-                          <div key={t.id}>
-                            <div className="px-5 py-4 space-y-2">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex-1 min-w-0">
-                                  <p className="font-black text-sm text-white truncate">{t.name}</p>
-                                  <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-full border ${badge.cls}`}>{badge.label}</span>
-                                    <span className="text-[11px] text-white/50 flex items-center gap-1"><Clock size={9} />{fmtDate(t.date)}</span>
-                                    <span className="text-[11px] font-black" style={{ color: '#ffd08b' }}>{t.format} · {t.age_range}</span>
-                                    <span className="text-[11px] text-white/50">{clp(t.entry_fee)}</span>
-                                  </div>
-                                </div>
-                                <button onClick={() => handleExpandTour(t.id)} className="text-[11px] font-black px-2 py-1 rounded-lg flex-shrink-0"
-                                  style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.4)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                                  {isExp ? 'Cerrar' : `Ver inscritos${regs.length ? ` (${regs.length})` : ''}`}
-                                </button>
-                              </div>
-                              {t.status === 'open' && (
-                                <div className="flex gap-2">
-                                  <button onClick={() => handleCloseTournament(t.id, 'ongoing')} className="text-[11px] font-black px-2 py-1 rounded-lg" style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }}>Iniciar</button>
-                                  <button onClick={() => handleCloseTournament(t.id, 'cancelled')} className="text-[11px] font-black px-2 py-1 rounded-lg" style={{ background: 'rgba(248,113,113,0.08)', color: '#f87171', border: '1px solid rgba(248,113,113,0.2)' }}>Cancelar</button>
-                                </div>
-                              )}
-                              {t.status === 'ongoing' && (
-                                <button onClick={() => handleCloseTournament(t.id, 'finished')} className="text-[11px] font-black px-2 py-1 rounded-lg" style={{ background: 'rgba(68,243,169,0.08)', color: '#44f3a9', border: '1px solid rgba(68,243,169,0.2)' }}>Finalizar torneo</button>
-                              )}
-                            </div>
-                            {isExp && (
-                              <div className="px-5 pb-4 space-y-2" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-                                <p className="text-[11px] font-black uppercase tracking-widest text-white/50 pt-3">Inscritos · {regs.length} / {t.max_teams}</p>
-                                {regs.length === 0 ? <p className="text-white/50 text-xs italic">Aún no hay inscritos.</p> : regs.map(reg => {
-                                  const rb = regBadge[reg.status] || regBadge.pending;
-                                  return (
-                                    <div key={reg.id} className="flex items-center justify-between gap-3 p-3 rounded-xl" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
-                                      <div>
-                                        <p className="text-xs font-black text-white">{reg.team?.team_name}</p>
-                                        {(reg.team?.commune || reg.team?.city) && <p className="text-[11px] text-white/50">{[reg.team?.commune, reg.team?.city].filter(Boolean).join(', ')}</p>}
-                                      </div>
-                                      <div className="flex items-center gap-2">
-                                        <span className={`text-[11px] font-black px-2 py-0.5 rounded-full border ${rb.cls}`}>{rb.label}</span>
-                                        {reg.status === 'pending' && (
-                                          <>
-                                            <button onClick={() => handleConfirmReg(reg.id)} className="text-[11px] font-black px-2 py-1 rounded-lg" style={{ background: 'rgba(68,243,169,0.12)', color: '#44f3a9', border: '1px solid rgba(68,243,169,0.25)' }}><Check size={11} /></button>
-                                            <button onClick={() => handleRejectReg(reg.id)} className="text-[11px] font-black px-2 py-1 rounded-lg" style={{ background: 'rgba(248,113,113,0.08)', color: '#f87171', border: '1px solid rgba(248,113,113,0.2)' }}><X size={11} /></button>
-                                          </>
-                                        )}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Open tournaments + my registrations */}
-              <div className="rounded-2xl overflow-hidden" style={cardStyle}>
-                <div className="px-5 py-4 flex items-center gap-3" style={headerStyle}>
-                  <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: 'rgba(154,203,255,0.1)', color: '#9acbff' }}><Globe size={16} /></div>
-                  <div><p className="text-sm font-black text-white">Torneos Disponibles</p><p className="text-[11px] text-white/50">{filteredTournaments.length} abiertos para inscripcion</p></div>
-                </div>
-                <div className="px-5 py-3 flex gap-2 flex-wrap" style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                  <Filter size={12} className="text-white/20 mt-0.5 flex-shrink-0" />
-                  {FORMATS_ALL.map(f => (
-                    <button key={f} onClick={() => setTourFilterFmt(f)} className="text-[11px] font-black px-2.5 py-1 rounded-lg transition-all"
-                      style={tourFilterFmt === f ? { background: 'rgba(154,203,255,0.15)', color: '#9acbff', border: '1px solid rgba(154,203,255,0.3)' } : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.3)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                      {f}
-                    </button>
-                  ))}
-                  <select className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-white/5 text-white/50 border border-white/10 outline-none"
-                    value={tourFilterAge} onChange={e => setTourFilterAge(e.target.value)}>
-                    <option value="Todos" className="bg-slate-900">Todas las edades</option>
-                    {AGE_RANGES.map(r => <option key={r} value={r} className="bg-slate-900">{r}</option>)}
-                  </select>
-                  <select className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-white/5 text-white/50 border border-white/10 outline-none"
-                    value={tourFilterRegion} onChange={e => setTourFilterRegion(e.target.value)}>
-                    {REGIONS_CL.map(r => <option key={r} value={r} className="bg-slate-900">{r}</option>)}
-                  </select>
-                  <input className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-white/5 text-white/50 border border-white/10 outline-none placeholder:text-white/20"
-                    value={tourFilterCity} onChange={e => setTourFilterCity(e.target.value)} placeholder="Ciudad" />
-                  <input className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-white/5 text-white/50 border border-white/10 outline-none placeholder:text-white/20"
-                    value={tourFilterCommune} onChange={e => setTourFilterCommune(e.target.value)} placeholder="Comuna" />
-                </div>
-                {filteredTournaments.length === 0 ? (
-                  <div className="px-5 py-10 text-center"><Trophy size={28} className="mx-auto text-white/10 mb-2" /><p className="text-white/50 text-xs">No hay torneos con inscripción abierta.</p></div>
-                ) : (
-                  <div className="divide-y" style={divStyle}>
-                    {filteredTournaments.map(t => {
-                      const myReg = myRegs.find(r => r.tournament_id === t.id);
-                      return (
-                        <div key={t.id} className="px-5 py-4 hover:bg-white/[0.02] transition-colors space-y-2">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center font-black text-sm overflow-hidden"
-                                style={{ background: 'linear-gradient(135deg,#1e3a5f,#3b82f6)', color: '#fff', border: '2px solid rgba(154,203,255,0.2)' }}>
-                                {t.organizer?.logo_url ? <img src={t.organizer.logo_url} alt="" className="w-full h-full object-cover" /> : (t.organizer?.team_name?.charAt(0) || '?')}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="font-black text-sm text-white truncate">{t.name}</p>
-                                <p className="text-[11px] text-white/50">por {t.organizer?.team_name}</p>
-                              </div>
-                            </div>
-                            {isMatchmaker && !myReg && (
-                              <button onClick={() => handleRegister(t.id, t.entry_fee, t.payment_info)} className="flex-shrink-0 text-[11px] font-black px-3 py-1.5 rounded-lg whitespace-nowrap"
-                                style={{ background: 'rgba(154,203,255,0.1)', color: '#9acbff', border: '1px solid rgba(154,203,255,0.2)' }}>
-                                Inscribirse
-                              </button>
-                            )}
-                            {myReg && (
-                              <div className="flex items-center gap-2 flex-shrink-0">
-                                <span className={`text-[11px] font-black px-2 py-0.5 rounded-full border ${regBadge[myReg.status]?.cls}`}>{regBadge[myReg.status]?.label}</span>
-                                {myReg.status === 'pending' && <button onClick={() => handleWithdraw(myReg.id)} className="text-red-400/50 hover:text-red-400 transition-colors"><X size={13} /></button>}
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3 flex-wrap">
-                            <span className="text-[11px] text-white/50 flex items-center gap-1"><Clock size={9} />{fmtDate(t.date)}</span>
-                            <span className="text-[11px] text-white/50 flex items-center gap-1"><MapPin size={9} />{t.location}{t.city ? `, ${t.city}` : ''}</span>
-                            <span className="text-[11px] font-black" style={{ color: '#9acbff' }}>{t.format}</span>
-                            <span className="text-[11px] text-white/50">{t.age_range}</span>
-                            <span className="text-[11px] font-black" style={{ color: t.entry_fee > 0 ? '#ffd08b' : '#44f3a9' }}>
-                              {t.entry_fee > 0 ? <><CreditCard size={9} className="inline mr-0.5" />{clp(t.entry_fee)}</> : '✓ Gratis'}
-                            </span>
-                          </div>
-                          {t.description && <p className="text-[11px] text-white/50 italic truncate">"{t.description}"</p>}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* My registrations summary */}
-              {myRegs.length > 0 && (
-                <div className="rounded-2xl overflow-hidden" style={cardStyle}>
-                  <div className="px-5 py-4" style={headerStyle}>
-                    <p className="text-sm font-black text-white">Mis Inscripciones</p>
-                  </div>
-                  <div className="divide-y" style={divStyle}>
-                    {myRegs.map(reg => {
-                      const rb = regBadge[reg.status] || regBadge.pending;
-                      return (
-                        <div key={reg.id} className="px-5 py-3 flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-sm font-black text-white truncate">{reg.tournament?.name}</p>
-                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                              <span className="text-[11px] text-white/50 flex items-center gap-1"><Clock size={9} />{reg.tournament?.date ? fmtDate(reg.tournament.date) : ''}</span>
-                              {reg.tournament?.entry_fee > 0 && (
-                                <span className="text-[11px] font-black" style={{ color: '#ffd08b' }}>{clp(reg.tournament.entry_fee)}</span>
-                              )}
-                              {reg.status === 'pending' && reg.tournament?.payment_info && (
-                                <span className="text-[11px] text-white/50 italic truncate">Transferir a: {reg.tournament.payment_info}</span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span className={`text-[11px] font-black px-2 py-0.5 rounded-full border ${rb.cls}`}>{rb.label}</span>
-                            {reg.status === 'pending' && <button onClick={() => handleWithdraw(reg.id)} className="text-red-400/50 hover:text-red-400 transition-colors"><X size={13} /></button>}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
         </div>
 
         {/* ══ RIGHT: Formation builder ══ */}

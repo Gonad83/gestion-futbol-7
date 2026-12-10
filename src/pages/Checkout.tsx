@@ -1,45 +1,30 @@
 import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { CheckCircle2, ArrowLeft, Lock, Loader2, ChevronDown, ChevronRight, AlertCircle } from 'lucide-react';
-import { PRECIOS, MONTOS } from '../lib/contenidoPublico';
+import { JUGADORES_PRO, PRECIOS, MONTOS } from '../lib/contenidoPublico';
 
 const MP_FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-mp-preference`;
 const FLOW_FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/create-flow-preference`;
 // El plan mensual con Flow es una suscripción: se inscribe la tarjeta y Flow cobra solo cada mes.
 const FLOW_SUSCRIPCION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/flow-suscripcion`;
 
-type PlanId = 'pro' | 'elite';
 type Cycle = 'mensual' | 'anual';
 type Pasarela = 'flow' | 'mp';
 
-const PLANES: Record<PlanId, { nombre: string; color: string; features: string[] }> = {
-  pro: {
-    nombre: 'Pro',
-    color: '#9acbff',
-    features: [
-      'Hasta 14 jugadores — titulares y suplentes',
-      'Matchmaking inteligente por posición y nivel',
-      'Confirmación automática de asistencia por email',
-      'Caja del equipo: detecta morosos al instante',
-      'Exporta alineaciones y equipos a WhatsApp',
-      'Estadísticas de asistencia por jugador',
-      'Votación MVP al finalizar cada partido',
-      'Soporte por WhatsApp en horario hábil',
-    ],
-  },
-  elite: {
-    nombre: 'Elite',
-    color: '#44f3a9',
-    features: [
-      'Todo lo del plan Pro incluido',
-      'Jugadores ilimitados en tu squad',
-      'Gestiona toda tu liga desde un panel',
-      'Dashboard con ranking MVP histórico',
-      'Arena: genera fixtures automáticos',
-      'Soporte prioritario (respuesta < 1h)',
-      'Acceso anticipado a nuevas funciones',
-    ],
-  },
+// Elite dejó de venderse: los enlaces viejos con plan=elite muestran Pro, que es lo que se cobra.
+const plan = {
+  nombre: 'Pro',
+  color: '#9acbff',
+  features: [
+    `Hasta ${JUGADORES_PRO} jugadores, titulares y suplentes`,
+    'Matchmaking inteligente por posición y nivel',
+    'Confirmación automática de asistencia por email',
+    'Caja del equipo: detecta morosos al instante',
+    'Exporta alineaciones y equipos a WhatsApp',
+    'Estadísticas de asistencia por jugador',
+    'Votación MVP al finalizar cada partido',
+    'Soporte por WhatsApp en horario hábil',
+  ],
 };
 
 const PASARELAS: { id: Pasarela; url: string; logo: string; alt: string; w: number; h: number; titulo: string; detalle: string }[] = [
@@ -57,18 +42,16 @@ const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export default function Checkout() {
   const [params, setParams] = useSearchParams();
-  const planId: PlanId = params.get('plan') === 'elite' ? 'elite' : 'pro';
   const cycle: Cycle = params.get('cycle') === 'anual' ? 'anual' : 'mensual';
-  const plan = PLANES[planId];
-  const monto = MONTOS[planId][cycle];
+  const monto = MONTOS.pro[cycle];
   const etiqueta = `Plan ${plan.nombre} ${cycle === 'anual' ? 'Anual' : 'Mensual'}`;
-  const otroPlan: PlanId = planId === 'pro' ? 'elite' : 'pro';
 
-  // Cambiar plan o ciclo reescribe el enlace (sin sumar pasos al "atrás"), así
+  // Cambiar el ciclo reescribe el enlace (sin sumar pasos al "atrás"), así
   // se conservan el correo y el equipo que trae quien renueva desde el panel.
-  const cambiar = (clave: 'plan' | 'cycle', valor: string) => {
+  const cambiarCiclo = (valor: Cycle) => {
     const nuevos = new URLSearchParams(params);
-    nuevos.set(clave, valor);
+    nuevos.set('plan', 'pro');
+    nuevos.set('cycle', valor);
     nuevos.delete('pago');
     setParams(nuevos, { replace: true });
   };
@@ -105,7 +88,7 @@ export default function Checkout() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
         body: JSON.stringify({
-          plan: planId, cycle, amount: monto, planLabel: etiqueta, origin: window.location.origin,
+          plan: 'pro', cycle, amount: monto, planLabel: etiqueta, origin: window.location.origin,
           payer: { name: form.name.trim(), email: form.email.trim(), teamName: form.teamName.trim() },
         }),
       });
@@ -143,21 +126,18 @@ export default function Checkout() {
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">Tu plan</p>
               <h1 className="font-headline font-black text-3xl mt-0.5" style={{ color: plan.color }}>{plan.nombre}</h1>
-              <button type="button" onClick={() => cambiar('plan', otroPlan)} className="mt-1 py-1 text-xs font-semibold text-white/55 underline underline-offset-2 cursor-pointer">
-                Cambiar a {PLANES[otroPlan].nombre}
-              </button>
             </div>
             <div className="text-right">
               <p className="font-headline font-black text-[34px] leading-none tabular-nums">
-                {PRECIOS[planId][cycle]}<span className="text-sm font-semibold text-white/55 ml-0.5">/mes</span>
+                {PRECIOS.pro[cycle]}<span className="text-sm font-semibold text-white/55 ml-0.5">/mes</span>
               </p>
-              <p className="text-xs text-white/60 mt-1.5">{cycle === 'anual' ? PRECIOS[planId].notaAnual : 'Cancela cuando quieras'}</p>
+              <p className="text-xs text-white/60 mt-1.5">{cycle === 'anual' ? PRECIOS.pro.notaAnual : 'Cancela cuando quieras'}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl mt-4" style={{ background: '#10141a' }} role="radiogroup" aria-label="Forma de pago">
             {(['mensual', 'anual'] as const).map(c => (
-              <button key={c} type="button" role="radio" aria-checked={cycle === c} onClick={() => cambiar('cycle', c)}
+              <button key={c} type="button" role="radio" aria-checked={cycle === c} onClick={() => cambiarCiclo(c)}
                 className="h-11 rounded-lg text-sm font-bold transition-colors cursor-pointer"
                 style={cycle === c ? { background: '#44f3a9', color: '#003822' } : { color: 'rgba(255,255,255,0.7)' }}>
                 {c === 'mensual' ? 'Mensual' : <>Anual <span style={{ color: cycle === c ? '#003822' : '#44f3a9' }}>-20%</span></>}
