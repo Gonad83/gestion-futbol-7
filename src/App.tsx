@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import Layout from './components/Layout';
@@ -7,7 +7,7 @@ import Login from './pages/Login';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Avisos } from './components/Avisos';
 import { Seo } from './components/Seo';
-import { tieneInterGeneraciones } from './lib/config';
+import { esSuperAdmin, tieneInterGeneraciones } from './lib/config';
 import {
   Landing, SobreNosotros, CentroDeAyuda, Tutoriales, PreguntasFrecuentes,
   Contacto, TerminosDeServicio, PoliticaDePrivacidad, Seguridad,
@@ -34,6 +34,9 @@ const ConfirmarAsistencia = lazy(() => import('./pages/ConfirmarAsistencia'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const InterGeneraciones = lazy(() => import('./pages/InterGeneraciones'));
 const Tactica = lazy(() => import('./pages/Tactica'));
+const Torneos = lazy(() => import('./pages/Torneos'));
+const TorneoPanel = lazy(() => import('./pages/TorneoPanel'));
+const TorneoPublico = lazy(() => import('./pages/TorneoPublico'));
 
 /**
  * Quien ya inició sesión no necesita la portada: entra directo a su panel.
@@ -77,6 +80,12 @@ function SoloInterGeneraciones() {
   return <InterGeneraciones />;
 }
 
+/** Organizar torneos está en prueba: por ahora solo lo ve el dueño de la plataforma. */
+function SoloTorneos() {
+  const { user } = useAuth();
+  return esSuperAdmin(user?.email) ? <Outlet /> : <Navigate to="/dashboard" replace />;
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -101,6 +110,7 @@ function App() {
           <Route path="/politica-de-privacidad" element={<PoliticaDePrivacidad />} />
           <Route path="/seguridad" element={<Seguridad />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route path="/torneo/:slug" element={<TorneoPublico />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/teams" element={<Navigate to="/dashboard" replace />} />
@@ -116,6 +126,10 @@ function App() {
               <Route path="/temporada" element={<Temporada />} />
               <Route path="/vote" element={<Vote />} />
               <Route path="/arena" element={<Arena />} />
+              <Route element={<SoloTorneos />}>
+                <Route path="/torneos" element={<Torneos />} />
+                <Route path="/torneos/:id" element={<TorneoPanel />} />
+              </Route>
               <Route path="/superadmin" element={<SuperAdmin />} />
               <Route element={<ProtectedRoute requireAdmin />}>
                 <Route path="/admin" element={<AdminPlayers />} />

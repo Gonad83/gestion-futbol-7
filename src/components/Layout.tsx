@@ -2,7 +2,7 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
   LayoutDashboard, Users, CalendarDays, Calculator, LogOut, Menu, X, ShieldAlert, Settings,
-  UserCircle, Globe, Crown, Zap, Trophy, Shield, UserCog, GraduationCap, type LucideIcon,
+  UserCircle, Globe, Crown, Zap, Trophy, Medal, Shield, UserCog, GraduationCap, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, Suspense } from 'react';
 import { supabase } from '../lib/supabase';
@@ -109,6 +109,7 @@ export default function Layout() {
     { name: 'Matchmaking', path: '/matchmaking', icon: ShieldAlert },
     { name: 'Táctica', path: '/tactica', icon: GraduationCap },
     ...(tieneInterGeneraciones(teamId) ? [{ name: 'Inter Generaciones', path: '/inter-generaciones', icon: Trophy }] : []),
+    ...(isSuperAdmin ? [{ name: 'Torneos', path: '/torneos', icon: Medal }] : []),
     ...(isSuperAdmin ? [{ name: 'Arena', path: '/arena', icon: Globe }] : []),
     { name: 'Mi Perfil', path: '/profile', icon: UserCircle },
     ...(isAdmin ? [
@@ -205,7 +206,7 @@ export default function Layout() {
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar" aria-label="Secciones">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/50 px-3 mb-3">Navegación</p>
           {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
             const tone = item.tone ?? 'default';
             const Icon = item.icon;
             return (

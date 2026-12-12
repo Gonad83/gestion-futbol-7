@@ -12,6 +12,7 @@ Disallow: /finance
 Disallow: /profile
 Disallow: /vote
 Disallow: /arena
+Disallow: /torneos
 Disallow: /admin
 Disallow: /settings
 Disallow: /superadmin
@@ -45,6 +46,7 @@ Disallow: /finance
 Disallow: /profile
 Disallow: /vote
 Disallow: /arena
+Disallow: /torneos
 Disallow: /admin
 Disallow: /settings
 Disallow: /superadmin

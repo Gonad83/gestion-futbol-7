@@ -62,12 +62,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     initializeAuth();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const authUser = session?.user ?? null;
       setUser(authUser);
       
       if (authUser) {
-        await checkRole(authUser);
+        // Fuera de este aviso: mientras corre, Supabase tiene tomada la sesión y una
+        // consulta hecha aquí adentro se queda esperando hasta que vence el tiempo (8 s).
+        setTimeout(() => checkRole(authUser), 0);
       } else {
         setIsAdmin(false);
         setPlayerProfile(null);
