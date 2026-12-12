@@ -28,7 +28,7 @@ interface Team {
   team_name: string;
   join_code: string;
   plan: string;
-  created_at: string;
+  updated_at: string | null;
   logo_url?: string;
   captain_name?: string;
   captain_email?: string;
@@ -111,8 +111,9 @@ export default function SuperAdmin() {
       // All registered teams (all rows in team_settings)
       const { data: teams } = await supabase
         .from('team_settings')
-        .select('id, team_name, join_code, plan, tier, created_at, logo_url')
-        .order('created_at', { ascending: false });
+        .select('id, team_name, join_code, plan, tier, updated_at, logo_url')
+        // team_settings no tiene created_at: el id crece con cada equipo nuevo.
+        .order('id', { ascending: false });
 
       // All admin players (captains)
       const { data: captains } = await supabase
@@ -362,9 +363,9 @@ export default function SuperAdmin() {
 
                       {/* Date */}
                       <div className="text-right flex-shrink-0 hidden sm:block">
-                        <p className="text-white/50 text-[11px]">
-                          {team.created_at
-                            ? format(new Date(team.created_at), "d MMM yy", { locale: es })
+                        <p className="text-white/50 text-[11px]" title="Última vez que el equipo cambió sus ajustes">
+                          {team.updated_at
+                            ? `Act. ${format(new Date(team.updated_at), "d MMM yy", { locale: es })}`
                             : '—'}
                         </p>
                       </div>
