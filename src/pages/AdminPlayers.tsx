@@ -1,3 +1,4 @@
+import { modoCobroDe, pagaCuota } from '../lib/cobro';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SugerenciasNivel } from './admin/SugerenciasNivel';
 import { format } from 'date-fns';
@@ -66,7 +67,7 @@ export default function AdminPlayers() {
   const [attendances, setAttendances] = useState<Asistencia[]>([]);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [sending, setSending] = useState<'pago' | 'recordatorio' | 'lista' | null>(null);
-  const [equipo, setEquipo] = useState({ nombre: '', cuota: 0, linkPago: '' });
+  const [equipo, setEquipo] = useState({ nombre: '', cuota: 0, linkPago: '', modoCobro: 'mensual' });
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [busqueda, setBusqueda] = useState('');
   const [abierto, setAbierto] = useState<string | null>(null);
@@ -89,8 +90,8 @@ export default function AdminPlayers() {
         if (att) setAttendances(att);
       }
 
-      const { data: s } = await withTimeout(supabase.from('team_settings').select('team_name, quota_amount, payment_link, payment_button_enabled').eq('id', teamId).single() as unknown as Promise<{ data: { team_name: string; quota_amount: number; payment_link: string; payment_button_enabled: boolean } | null }>, 5000);
-      if (s) setEquipo({ nombre: s.team_name || '', cuota: Number(s.quota_amount) || 0, linkPago: s.payment_button_enabled ? s.payment_link || '' : '' });
+      const { data: s } = await withTimeout(supabase.from('team_settings').select('team_name, quota_amount, payment_link, payment_button_enabled, modo_cobro').eq('id', teamId).single() as unknown as Promise<{ data: { team_name: string; quota_amount: number; payment_link: string; payment_button_enabled: boolean; modo_cobro: string | null } | null }>, 5000);
+      if (s) setEquipo({ nombre: s.team_name || '', cuota: Number(s.quota_amount) || 0, linkPago: s.payment_button_enabled ? s.payment_link || '' : '', modoCobro: s.modo_cobro || 'mensual' });
     } catch (e) {
       console.error('Error in AdminPlayers fetch:', e);
     } finally {
@@ -184,13 +185,15 @@ export default function AdminPlayers() {
 
   /** Quiénes deben cuotas hoy, con la misma cuenta que Caja (meses desde su ingreso, menos abonos). */
   const cargarMorosos = async (lista: Jugador[]): Promise<Map<string, MorosoCaja>> => {
-    const ids = lista.map(p => p.id);
+    // Quien paga por partido no debe cuotas.
+    const conCuota = lista.filter(p => pagaCuota(modoCobroDe(equipo.modoCobro), p.paga_cuota as boolean | null));
+    const ids = conCuota.map(p => p.id);
     if (ids.length === 0) return new Map();
     const { data, error } = await supabase.from('payments').select('player_id, month, year, status, amount, es_deuda').in('player_id', ids);
     if (error) throw error;
     const cuota = equipo.cuota > 0 ? equipo.cuota : CUOTA_POR_DEFECTO;
     const morosos = morososDeCaja(
-      lista.map(p => ({ id: p.id, name: p.name, nickname: p.nickname ?? null, status: p.status, created_at: (p.created_at as string | null) ?? null })),
+      conCuota.map(p => ({ id: p.id, name: p.name, nickname: p.nickname ?? null, status: p.status, created_at: (p.created_at as string | null) ?? null })),
       data ?? [], cuota,
     );
     return new Map(morosos.map(m => [m.id, m]));
@@ -409,6 +412,8 @@ export default function AdminPlayers() {
           cambiarEstado={estado => actualizar(jugadorAbierto, { status: estado })}
           cambiarRol={rol => cambiarRol(jugadorAbierto, rol)}
           cambiarAvisos={() => actualizar(jugadorAbierto, { notify: jugadorAbierto.notify === false })}
+          mixto={equipo.modoCobro === 'mixto'}
+          cambiarCobro={() => actualizar(jugadorAbierto, { paga_cuota: jugadorAbierto.paga_cuota === false })}
           recordatorio={() => sendToPlayer('recordatorio', jugadorAbierto)}
           cobro={() => sendToPlayer('pago', jugadorAbierto)}
           editar={() => { setAbierto(null); setSelectedPlayer(jugadorAbierto); setIsModalOpen(true); }}
@@ -428,6 +433,9 @@ interface HojaProps {
   cambiarEstado: (estado: string) => void;
   cambiarRol: (rol: Rol) => void;
   cambiarAvisos: () => void;
+  /** El equipo cobra mixto: se elige si el jugador paga cuota o por partido. */
+  mixto: boolean;
+  cambiarCobro: () => void;
   recordatorio: () => void;
   cobro: () => void;
   editar: () => void;
@@ -435,7 +443,7 @@ interface HojaProps {
 }
 
 /** Hoja inferior con todo lo que se puede hacer con un jugador. */
-function HojaJugador({ jugador: j, hayPartido, cerrar, cambiarEstado, cambiarRol, cambiarAvisos, recordatorio, cobro, editar, eliminar }: HojaProps) {
+function HojaJugador({ jugador: j, hayPartido, cerrar, cambiarEstado, cambiarRol, cambiarAvisos, mixto, cambiarCobro, recordatorio, cobro, editar, eliminar }: HojaProps) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar(); };
     document.addEventListener('keydown', esc);
@@ -474,6 +482,16 @@ function HojaJugador({ jugador: j, hayPartido, cerrar, cambiarEstado, cambiarRol
             <Segmentado etiqueta="Rol" valor={rol} cambiar={cambiarRol} opciones={ROLES} />
             <p className="text-xs text-white/50 mt-1.5">Capitán y subcapitanes pueden armar equipos y marcar asistencia.</p>
           </div>
+
+          {mixto && (
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-white/60 mb-1.5">Cómo paga</p>
+              <Segmentado etiqueta="Cómo paga" valor={j.paga_cuota === false ? 'partido' : 'cuota'}
+                cambiar={v => { if ((v === 'partido') !== (j.paga_cuota === false)) cambiarCobro(); }}
+                opciones={[{ valor: 'cuota', texto: 'Cuota mensual' }, { valor: 'partido', texto: 'Por partido' }]} />
+              <p className="text-xs text-white/50 mt-1.5">Por partido: no se le cobra cuota, paga la cancha de cada partido que confirma.</p>
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-3 p-3 rounded-xl" style={{ background: '#10141a' }}>
             <span className="flex items-center gap-3 min-w-0">

@@ -3,6 +3,7 @@ import { aviso, confirmar } from '../../lib/avisos';
 import { MONTHS, clp, hoyLocal } from '../../lib/formato';
 import { aCsv, csvDeCaja, htmlDeCaja, type PestanaCaja } from '../../lib/reportesCaja';
 import {
+  CANCHAS_VACIAS,
   CUOTA_POR_DEFECTO,
   agregarMovimiento,
   cargarCaja,
@@ -13,11 +14,14 @@ import {
   marcarExento,
   registrarPago,
   resumenDeCaja,
+  type CanchasCaja,
   type FilaCuota,
   type FiltroEstado,
   type MorosoCaja,
   type Movimiento,
 } from '../../lib/api/finanzas';
+import { anularPagoCancha, exentoCancha, registrarPagoCancha } from '../../lib/api/cobroPartido';
+import type { ModoCobro } from '../../lib/cobro';
 
 const mensajeDe = (e: unknown) => (e as { message?: string } | null)?.message;
 
@@ -31,6 +35,8 @@ export function useCaja(teamId: number | null, isAdmin: boolean) {
   const [expenses, setExpenses] = useState<Movimiento[]>([]);
   const [cashIncomes, setCashIncomes] = useState<Movimiento[]>([]);
   const [quotaAmount, setQuotaAmount] = useState(CUOTA_POR_DEFECTO);
+  const [modoCobro, setModoCobro] = useState<ModoCobro>('mensual');
+  const [canchas, setCanchas] = useState<CanchasCaja>(CANCHAS_VACIAS);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<PestanaCaja>('cuotas');
   const [morosos, setMorosos] = useState<MorosoCaja[]>([]);
@@ -62,6 +68,10 @@ export function useCaja(teamId: number | null, isAdmin: boolean) {
       setLoading(true);
       const datos = await cargarCaja(teamId, selectedMonth, selectedYear, isAdmin);
       setQuotaAmount(datos.quota);
+      setModoCobro(datos.modoCobro);
+      setCanchas(datos.canchas);
+      // Un equipo que cobra solo por partido no tiene cuotas: abre en Canchas.
+      if (datos.modoCobro === 'partido') setActiveTab((t) => (t === 'cuotas' ? 'canchas' : t));
       setSettingsId(datos.settingsId);
       setMorosos(datos.morosos);
       setPayments(datos.payments);
@@ -80,7 +90,7 @@ export function useCaja(teamId: number | null, isAdmin: boolean) {
     fetchData();
   }, [fetchData]);
 
-  const resumen = resumenDeCaja({ payments, morosos, allPaidAmount, expenses, cashIncomes });
+  const resumen = resumenDeCaja({ payments, morosos, allPaidAmount, expenses, cashIncomes, canchas });
   const filteredPayments = filtrarCuotas(payments, search, statusFilter);
 
   const prevMonth = () => {
@@ -162,6 +172,23 @@ export function useCaja(teamId: number | null, isAdmin: boolean) {
     }
   };
 
+  /** Pago o abono de cancha desde la pestaña Morosos (saldo de un partido). */
+  const pagarCancha = async (fila: { id: string; monto: number; pagado: number }, monto: number, medio = 'Efectivo') => {
+    if (!isAdmin) return;
+    try { await registrarPagoCancha(fila, monto, medio); await fetchData(); }
+    catch (e) { aviso.error(`Error al registrar pago: ${mensajeDe(e)}`); }
+  };
+  const anularCancha = async (id: string) => {
+    if (!isAdmin) return;
+    try { await anularPagoCancha(id); await fetchData(); }
+    catch (e) { aviso.error(`Error: ${mensajeDe(e)}`); }
+  };
+  const exentarCancha = async (id: string, exento: boolean) => {
+    if (!isAdmin) return;
+    try { await exentoCancha(id, exento); await fetchData(); }
+    catch (e) { aviso.error(`Error: ${mensajeDe(e)}`); }
+  };
+
   const handleAddExpense = async (e: SyntheticEvent) => {
     e.preventDefault();
     if (!isAdmin) return;
@@ -199,7 +226,7 @@ export function useCaja(teamId: number | null, isAdmin: boolean) {
   };
 
   const datosReporte = () => ({
-    pestana: activeTab, month: selectedMonth, year: selectedYear, payments, cashIncomes, expenses,
+    pestana: activeTab, month: selectedMonth, year: selectedYear, payments, cashIncomes, expenses, canchas,
     totalCashIncomes: resumen.totalCashIncomes, totalExpenses: resumen.totalExpenses,
   });
 
@@ -223,6 +250,7 @@ export function useCaja(teamId: number | null, isAdmin: boolean) {
   return {
     ...resumen,
     payments, expenses, cashIncomes, allPaidAmount, quotaAmount, loading, morosos, filteredPayments,
+    modoCobro, canchas, pagarCancha, anularCancha, exentarCancha,
     activeTab, setActiveTab, copiedAll, setCopiedAll, copiedPlayer, setCopiedPlayer,
     showExpenseForm, setShowExpenseForm, expenseData, setExpenseData,
     showIncomeForm, setShowIncomeForm, incomeData, setIncomeData,

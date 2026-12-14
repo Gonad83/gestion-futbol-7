@@ -8,11 +8,12 @@ import { ResumenCaja } from './finance/ResumenCaja';
 import { ResumenMes } from './finance/ResumenMes';
 import { PestanaCuotas } from './finance/PestanaCuotas';
 import { PestanaMorosidad } from './finance/PestanaMorosidad';
+import { PestanaCanchas } from './finance/PestanaCanchas';
 import { PestanaIngresos } from './finance/PestanaIngresos';
 import { PestanaGastos } from './finance/PestanaGastos';
 import { ComprobantesPorRevisar } from './finance/ComprobantesPorRevisar';
 
-type Pestana = 'cuotas' | 'morosidad' | 'ingresos' | 'gastos';
+type Pestana = 'cuotas' | 'canchas' | 'morosidad' | 'ingresos' | 'gastos';
 
 /**
  * Caja. Aquí solo se arma la pantalla: los datos y acciones vienen de useCaja
@@ -26,9 +27,14 @@ export default function Finance() {
   const c = useCaja(teamId, isAdmin);
   const [menuNuevo, setMenuNuevo] = useState(false);
 
+  // Cuotas solo si el equipo cobra cuota; Canchas si cobra por partido (o ya tiene cobros).
+  const conCuotas = c.modoCobro !== 'partido';
+  const conCanchas = c.modoCobro !== 'mensual' || c.canchas.partidos.length > 0;
+  const deudores = new Set([...c.morosos.map(m => m.id), ...c.canchas.deudores.map(d => d.id)]).size;
   const pestanas: { id: Pestana; texto: string; cuenta?: number }[] = [
-    { id: 'cuotas', texto: 'Cuotas' },
-    { id: 'morosidad', texto: 'Morosos', cuenta: c.morosos.length },
+    ...(conCuotas ? [{ id: 'cuotas' as const, texto: 'Cuotas' }] : []),
+    ...(conCanchas ? [{ id: 'canchas' as const, texto: 'Canchas' }] : []),
+    { id: 'morosidad', texto: 'Morosos', cuenta: deudores },
     { id: 'ingresos', texto: 'Ingresos' },
     { id: 'gastos', texto: 'Gastos' },
   ];
@@ -57,7 +63,7 @@ export default function Finance() {
         mesesRespaldo={c.mesesRespaldo}
       />
 
-      <ResumenMes
+      {conCuotas && <ResumenMes
         isAdmin={isAdmin}
         payments={c.payments}
         quotaAmount={c.quotaAmount}
@@ -70,7 +76,7 @@ export default function Finance() {
         quotaInput={c.quotaInput}
         setQuotaInput={c.setQuotaInput}
         handleSaveQuota={c.handleSaveQuota}
-      />
+      />}
 
       {/* Pestañas: quedan pegadas arriba al bajar por la lista. */}
       <div className="sticky -top-4 md:-top-8 z-20 -mx-4 px-4 pt-4 md:pt-8 pb-3 mb-1 bg-dark-bg/95 backdrop-blur-xl">
@@ -99,6 +105,17 @@ export default function Finance() {
         <div className="flex justify-center p-12">
           <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-soccer-green" />
         </div>
+      ) : c.activeTab === 'canchas' ? (
+        <div className="rounded-2xl p-4 sm:p-6" style={{ background: '#181c22', border: '1px solid rgba(255,255,255,0.05)' }}>
+          <PestanaCanchas
+            isAdmin={isAdmin}
+            modoCobro={c.modoCobro}
+            canchas={c.canchas}
+            pagar={c.pagarCancha}
+            anular={c.anularCancha}
+            exentar={c.exentarCancha}
+          />
+        </div>
       ) : c.activeTab === 'cuotas' ? (
         <PestanaCuotas
           isAdmin={isAdmin}
@@ -125,6 +142,7 @@ export default function Finance() {
           {c.activeTab === 'morosidad' && (
             <PestanaMorosidad
               morosos={c.morosos}
+              deudoresCancha={c.canchas.deudores}
               copiedAll={c.copiedAll}
               setCopiedAll={c.setCopiedAll}
               copiedPlayer={c.copiedPlayer}

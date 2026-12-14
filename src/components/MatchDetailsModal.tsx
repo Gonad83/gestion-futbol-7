@@ -16,6 +16,7 @@ import { tituloPartido } from '../pages/calendar/agenda';
 const CUPO_SUGERIDO: Record<string, number> = { '5vs5': 10, '7vs7': 14, '11vs11': 22 };
 import { Capa } from './Capa';
 import { ResultadoPartido } from './ResultadoPartido';
+import { CobroPartido } from './CobroPartido';
 
 interface MatchDetailsModalProps {
   isOpen: boolean;
@@ -593,6 +594,12 @@ export default function MatchDetailsModal({ isOpen, onClose, onSave, match }: Ma
               {/* RESULTADO: partidos deportivos ya jugados */}
               {!isNew && match?.id && teamId && match.event_type !== 'Recreacional' && match.status !== 'Cancelado' && new Date(match.date) < new Date() && (
                 <ResultadoPartido matchId={match.id} teamId={teamId} puedeEditar={isAdmin || isMatchmaker} alGuardar={onSave} partido={match} />
+              )}
+
+              {/* COBRO DE CANCHA: equipos que cobran por partido */}
+              {!isNew && match?.id && teamId && match.event_type !== 'Recreacional' && match.status !== 'Cancelado' && (
+                <CobroPartido match={match} teamId={teamId} isAdmin={isAdmin} myPlayerId={myPlayerId}
+                  version={attendances.reduce((n, a) => n + (a.status === 'Voy' ? 1 : 0), 0) * 1000 + attendances.length} />
               )}
 
               {/* ATTENDANCE CONTROLS */}

@@ -11,6 +11,7 @@ import { totalRecibido, type FilaDinero } from '../cuotas';
 import { hoyLocal } from '../formato';
 import { rankingGoleadores, type Goleador } from './resultado';
 import { CUOTA_POR_DEFECTO, morososDeCaja } from './finanzas';
+import { modoCobroDe, pagaCuota } from '../cobro';
 
 // ── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -31,6 +32,8 @@ export interface JugadorDash {
   defensa?: number | null;
   /** Ingreso al equipo: desde ese mes se le cobra la cuota. */
   created_at?: string | null;
+  /** false = paga por partido (no se le cobra cuota). */
+  paga_cuota?: boolean | null;
 }
 
 export interface PagoDash {
@@ -290,7 +293,7 @@ export async function cargarDashboard(teamId: number): Promise<DatosDashboard> {
   const [settingsRes, allPlayers] = await Promise.all([
     supabase.from('team_settings').select('*').eq('id', teamId).maybeSingle(),
     filas<JugadorDash>(
-      supabase.from('players').select('id, name, nickname, status, photo_url, user_id, position, match_role, secondary_position, rating, vision, ataque, defensa, created_at').eq('team_id', teamId),
+      supabase.from('players').select('id, name, nickname, status, photo_url, user_id, position, match_role, secondary_position, rating, vision, ataque, defensa, created_at, paga_cuota').eq('team_id', teamId),
       8000,
     ),
   ]);
@@ -383,7 +386,8 @@ export async function cargarDashboard(teamId: number): Promise<DatosDashboard> {
       maybeCount,
       waitIds,
       pendingCount: nextMatch ? Math.max(0, activos.length - confirmedCount - declinedCount - maybeCount - waitIds.length) : 0,
-      morosos: calcularMorosos(activos, pagos, Number(s?.quota_amount ?? CUOTA_POR_DEFECTO)),
+      // Quien paga por partido no debe cuotas (cobro por partido o mixto).
+      morosos: calcularMorosos(activos.filter((p) => pagaCuota(modoCobroDe(s?.modo_cobro), p.paga_cuota)), pagos, Number(s?.quota_amount ?? CUOTA_POR_DEFECTO)),
       // Igual que en Caja: meses pagados y abonos, más ingresos, menos gastos.
       balance: totalRecibido(pagados) + suma(ingresos) - suma(gastos),
       activePlayers: activos.length,

@@ -131,6 +131,13 @@ function Chips({ etiqueta, opciones, valor, cambiar }: { etiqueta: string; opcio
 
 const etiqueta = 'block text-[11px] font-bold uppercase tracking-wider text-white/60 mb-1.5';
 
+type ModoCobro = 'mensual' | 'partido' | 'mixto';
+const MODOS_COBRO: { valor: ModoCobro; titulo: string; detalle: string }[] = [
+  { valor: 'mensual', titulo: 'Cuota mensual', detalle: 'Todos pagan una cuota al mes.' },
+  { valor: 'partido', titulo: 'Por partido', detalle: 'Cada uno paga la cancha de los partidos que confirma.' },
+  { valor: 'mixto', titulo: 'Mixto', detalle: 'Los socios pagan cuota; los que marques como "paga por partido" pagan la cancha.' },
+];
+
 /**
  * Ajustes del equipo (solo capitán). Diseño basado en el concepto de Stitch
  * (docs/diseno/ajustes-movil-stitch.png): secciones agrupadas, interruptores
@@ -167,6 +174,11 @@ export default function Settings() {
   const [avisoCuotas, setAvisoCuotas] = useState(true);
   const [avisoCumples, setAvisoCumples] = useState(true);
   const [avisoEventos, setAvisoEventos] = useState(true);
+  const [avisoCobroPartido, setAvisoCobroPartido] = useState(true);
+
+  // Cómo cobra el equipo: cuota mensual, por partido o mixto.
+  const [modoCobro, setModoCobro] = useState<ModoCobro>('mensual');
+  const [precioPartido, setPrecioPartido] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
@@ -176,7 +188,7 @@ export default function Settings() {
 
   // Lo que hay que guardar, en un texto: si cambia respecto de lo guardado, hay cambios pendientes.
   const actual = JSON.stringify([teamName, paymentLink, paymentEnabled, city, commune, region, ageRange, preferredFormat, arenaVisible, teamDescription,
-    avisoPartidos, avisoCuotas, avisoCumples, avisoEventos]);
+    avisoPartidos, avisoCuotas, avisoCumples, avisoEventos, avisoCobroPartido, modoCobro, precioPartido]);
   const hayCambios = !loading && !errorCarga && (actual !== guardado || !!logoFile || !!bannerFile);
 
   useEffect(() => {
@@ -191,7 +203,11 @@ export default function Settings() {
           preferredFormat: data.preferred_format || '7vs7', arenaVisible: data.arena_visible ?? true, teamDescription: data.team_description || '',
           avisoPartidos: data.aviso_partidos ?? true, avisoCuotas: data.aviso_cuotas ?? true,
           avisoCumples: data.aviso_cumples ?? true, avisoEventos: data.aviso_eventos ?? true,
+          avisoCobroPartido: data.aviso_cobro_partido ?? true,
+          modoCobro: (data.modo_cobro || 'mensual') as ModoCobro,
+          precioPartido: data.precio_partido != null ? String(Number(data.precio_partido)) : '',
         };
+        setAvisoCobroPartido(v.avisoCobroPartido); setModoCobro(v.modoCobro); setPrecioPartido(v.precioPartido);
         setAvisoPartidos(v.avisoPartidos); setAvisoCuotas(v.avisoCuotas); setAvisoCumples(v.avisoCumples); setAvisoEventos(v.avisoEventos);
         setTeamName(v.teamName); setJoinCode(data.join_code || ''); setPaymentLink(v.paymentLink); setPaymentEnabled(v.paymentEnabled);
         setLogoUrl(data.logo_url || ''); setLogoPreview(data.logo_url || '');
@@ -199,7 +215,7 @@ export default function Settings() {
         setCity(v.city); setCommune(v.commune); setRegion(v.region); setAgeRange(v.ageRange);
         setPreferredFormat(v.preferredFormat); setArenaVisible(v.arenaVisible); setTeamDescription(v.teamDescription);
         setGuardado(JSON.stringify([v.teamName, v.paymentLink, v.paymentEnabled, v.city, v.commune, v.region, v.ageRange, v.preferredFormat, v.arenaVisible, v.teamDescription,
-          v.avisoPartidos, v.avisoCuotas, v.avisoCumples, v.avisoEventos]));
+          v.avisoPartidos, v.avisoCuotas, v.avisoCumples, v.avisoEventos, v.avisoCobroPartido, v.modoCobro, v.precioPartido]));
       }
       setLoading(false);
     });
@@ -220,6 +236,9 @@ export default function Settings() {
     if (!isAdmin || saving) return;
     if (errorCarga) { aviso.error('No se pudieron cargar los ajustes, así que no se guardan para no borrar nada. Recarga la página.'); return; }
     if (!teamName.trim()) { aviso.info('El equipo necesita un nombre.'); return; }
+    const precio = precioPartido.trim() === '' ? null : Number(precioPartido);
+    if (precio !== null && (!Number.isFinite(precio) || precio < 0 || precio > 1000000)) { aviso.info('El valor por partido debe ser un monto entre $0 y $1.000.000.'); return; }
+    if (modoCobro !== 'mensual' && !precio) { aviso.info('Indica cuánto paga cada jugador por partido.'); return; }
     setSaving(true);
     try {
       const finalLogoUrl = logoFile ? await uploadImage(logoFile, 'team_logo') : logoUrl;
@@ -242,6 +261,9 @@ export default function Settings() {
         aviso_cuotas: avisoCuotas,
         aviso_cumples: avisoCumples,
         aviso_eventos: avisoEventos,
+        aviso_cobro_partido: avisoCobroPartido,
+        modo_cobro: modoCobro,
+        precio_partido: precio,
       }).eq('id', teamId);
       if (updateError) throw updateError;
 
@@ -331,7 +353,39 @@ export default function Settings() {
             </div>
           </Seccion>
 
-          <Seccion titulo="Cobro de cuotas">
+          <Seccion titulo="Cómo cobra el equipo">
+            <div role="radiogroup" aria-label="Cómo cobra el equipo" className="space-y-2">
+              {MODOS_COBRO.map(m => {
+                const activo = modoCobro === m.valor;
+                return (
+                  <button key={m.valor} type="button" role="radio" aria-checked={activo} onClick={() => setModoCobro(m.valor)}
+                    className="w-full text-left rounded-2xl p-3.5 flex items-start gap-3 cursor-pointer transition-colors"
+                    style={activo ? { background: 'rgba(68,243,169,0.08)', border: '1px solid rgba(68,243,169,0.45)' } : { background: '#10141a', border: '1px solid #31353c' }}>
+                    <span className="mt-0.5 w-5 h-5 rounded-full shrink-0 flex items-center justify-center" style={{ border: `2px solid ${activo ? '#44f3a9' : '#4b5563'}` }}>
+                      {activo && <span className="w-2.5 h-2.5 rounded-full" style={{ background: '#44f3a9' }} />}
+                    </span>
+                    <span>
+                      <span className="block font-bold text-white text-sm">{m.titulo}</span>
+                      <span className="block text-xs text-white/55 mt-0.5">{m.detalle}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {modoCobro !== 'mensual' && (
+              <div>
+                <label htmlFor="aj-precio-partido" className={etiqueta}>Valor por jugador, por partido</label>
+                <input id="aj-precio-partido" type="number" inputMode="numeric" min={0} step={100} className="input-field" value={precioPartido}
+                  onChange={e => setPrecioPartido(e.target.value)} placeholder="Ej: 3000" />
+                <p className="text-xs text-white/50 mt-2">
+                  Se cobra a quienes confirman cada partido. Puedes cambiar el valor de un partido al editarlo (por ejemplo, si la cancha sale más cara).
+                  {modoCobro === 'mixto' && <> Marca en <strong className="text-white/70">Plantel</strong> quiénes pagan por partido.</>}
+                </p>
+              </div>
+            )}
+          </Seccion>
+
+          <Seccion titulo="Link de pago">
             <Fila titulo="Botón de pago en el Inicio" detalle="Los jugadores que deben ven un botón para pagar.">
               <Interruptor activo={paymentEnabled} cambiar={() => setPaymentEnabled(v => !v)} etiqueta="Botón de pago en el Inicio" />
             </Fila>
@@ -369,9 +423,16 @@ export default function Settings() {
             <Fila titulo="⚽ Partidos" detalle="24 h antes, a quien aún no dice si va, con botones para sumarse a la lista o bajarse.">
               <Interruptor activo={avisoPartidos} cambiar={() => setAvisoPartidos(v => !v)} etiqueta="Recordatorio de partidos" />
             </Fila>
-            <Fila titulo="💰 Cobro de cuotas" detalle="El día 1, aviso de la cuota del mes; el día 15, a quienes siguen debiendo.">
-              <Interruptor activo={avisoCuotas} cambiar={() => setAvisoCuotas(v => !v)} etiqueta="Recordatorio de cuotas" />
-            </Fila>
+            {modoCobro !== 'partido' && (
+              <Fila titulo="💰 Cobro de cuotas" detalle="El día 1, aviso de la cuota del mes; el día 15, a quienes siguen debiendo.">
+                <Interruptor activo={avisoCuotas} cambiar={() => setAvisoCuotas(v => !v)} etiqueta="Recordatorio de cuotas" />
+              </Fila>
+            )}
+            {modoCobro !== 'mensual' && (
+              <Fila titulo="🏟️ Cobro de cancha" detalle="Al día siguiente del partido, a quien confirmó y no ha pagado; un último aviso 3 días después. Al capitán le llega el resumen.">
+                <Interruptor activo={avisoCobroPartido} cambiar={() => setAvisoCobroPartido(v => !v)} etiqueta="Recordatorio de cobro de cancha" />
+              </Fila>
+            )}
             <Fila titulo="🎂 Cumpleaños" detalle="Saludo del equipo a cada jugador el día de su cumpleaños (si tiene fecha de nacimiento).">
               <Interruptor activo={avisoCumples} cambiar={() => setAvisoCumples(v => !v)} etiqueta="Saludo de cumpleaños" />
             </Fila>

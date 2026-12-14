@@ -74,7 +74,9 @@ const remitenteDe = (equipo: string) => `${equipo.replace(/[<>"\r\n]/g, '').slic
 
 /* ── Plantillas ──────────────────────────────────────────────────────────── */
 
-function plantillaPartido(d: { jugador: string; equipo: string; fecha: string; lugar: string; voy: string; noVoy: string }) {
+const clp = (n: number) => `$${Math.round(n).toLocaleString('es-CL')}`;
+
+function plantillaPartido(d: { jugador: string; equipo: string; fecha: string; lugar: string; voy: string; noVoy: string; precio?: number | null }) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
 <style>body{margin:0;padding:0;background:#10141a;font-family:'Helvetica Neue',Arial,sans-serif;}
 .wrap{max-width:520px;margin:40px auto;background:#1c2026;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.07);}
@@ -98,7 +100,8 @@ function plantillaPartido(d: { jugador: string; equipo: string; fecha: string; l
   </div>
   <div class="body">
     <p>Hola <strong style="color:#fff">${escapar(d.jugador)}</strong>,</p>
-    <p><strong style="color:#fff">${escapar(d.equipo)}</strong> juega pronto y todavía no sabemos si vas. Súmate a la lista o avisa que no puedes:</p>
+    <p><strong style="color:#fff">${escapar(d.equipo)}</strong> juega pronto y todavía no sabemos si vas. Súmate a la lista o avisa que no puedes:</p>${d.precio ? `
+    <p style="background:rgba(255,208,139,0.08);border-radius:12px;padding:12px 14px;color:rgba(255,255,255,0.75);font-size:14px;">🏟️ Si confirmas, la cancha es <strong style="color:#ffd08b">${clp(d.precio)}</strong>. Puedes pagarla con el link del equipo o subir tu comprobante en la app.</p>` : ''}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
       <td width="50%" style="padding-right:6px"><a href="${escapar(d.voy)}" class="btn btn-yes">✅ Confirmo</a></td>
       <td width="50%" style="padding-left:6px"><a href="${escapar(d.noVoy)}" class="btn btn-no">❌ No voy</a></td>
@@ -182,7 +185,7 @@ serve(async (req) => {
     const simular = cuerpo.simular === true;
 
     const { data: equipos, error: errEquipos } = await db.from('team_settings')
-      .select('id, team_name, logo_url, aviso_partidos, aviso_eventos, aviso_cumples');
+      .select('id, team_name, logo_url, aviso_partidos, aviso_eventos, aviso_cumples, modo_cobro, precio_partido');
     if (errEquipos) throw errEquipos;
     const equipoPorId = new Map((equipos ?? []).map((e) => [e.id, e]));
 
@@ -190,7 +193,7 @@ serve(async (req) => {
     const ahora = new Date();
     const en24h = new Date(ahora.getTime() + 24 * 60 * 60 * 1000);
     const { data: partidos, error: errPartidos } = await db.from('matches')
-      .select('id, date, location, team_id, event_type, description')
+      .select('id, date, location, team_id, event_type, description, precio_jugador')
       .eq('status', 'Programado')
       .gte('date', ahora.toISOString())
       .lte('date', en24h.toISOString())
@@ -212,7 +215,7 @@ serve(async (req) => {
       const [{ data: respuestas, error: errResp }, { data: jugadores, error: errJug }] = await Promise.all([
         // Quien dijo "Tal vez" sí recibe el recordatorio: todavía no decide.
         db.from('attendance').select('player_id').eq('match_id', partido.id).in('status', ['Voy', 'No voy', 'Espera']),
-        db.from('players').select('id, name, email, notify').eq('team_id', partido.team_id).eq('status', 'Activo').not('email', 'is', null),
+        db.from('players').select('id, name, email, notify, paga_cuota').eq('team_id', partido.team_id).eq('status', 'Activo').not('email', 'is', null),
       ]);
       if (errResp) throw errResp;
       if (errJug) throw errJug;
@@ -223,6 +226,11 @@ serve(async (req) => {
       const nombreEquipo = String(equipo.team_name || 'MiClubPro');
       const fecha = fechaDelPartido(partido.date);
       const titulo = String(partido.description || '').trim() || 'Evento del equipo';
+      // Cobro por partido: en la citación se dice cuánto cuesta la cancha.
+      const modo = equipo.modo_cobro ?? 'mensual';
+      const precioCancha = social || modo === 'mensual' ? null : Number(partido.precio_jugador ?? equipo.precio_partido ?? 0) || null;
+      const precioPara = (j: { paga_cuota?: boolean | null }) =>
+        precioCancha && (modo === 'partido' || j.paga_cuota === false) ? precioCancha : null;
 
       if (simular) {
         resumen.push({ partido: partido.id, social, fecha, destinatarios: pendientes.map((j) => j.name) });
@@ -237,7 +245,7 @@ serve(async (req) => {
         const enlace = (jugador: string, estado: string) =>
           `${SITIO}/confirmar?${new URLSearchParams({ player_id: jugador, match_id: partido.id, status: estado, t: clave.get(jugador) ?? '' })}`;
         const error = await enviarLote(pendientes.map((j) => {
-          const datos = { jugador: j.name, equipo: nombreEquipo, fecha, lugar: partido.location || '', voy: enlace(j.id, 'Voy'), noVoy: enlace(j.id, 'No voy') };
+          const datos = { jugador: j.name, equipo: nombreEquipo, fecha, lugar: partido.location || '', voy: enlace(j.id, 'Voy'), noVoy: enlace(j.id, 'No voy'), precio: precioPara(j) };
           return {
             from: remitenteDe(nombreEquipo),
             to: j.email,

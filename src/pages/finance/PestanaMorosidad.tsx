@@ -1,9 +1,11 @@
 import type { Dispatch, SetStateAction } from 'react';
-import type { MorosoCaja } from '../../lib/api/finanzas';
+import type { DeudorCancha, MorosoCaja } from '../../lib/api/finanzas';
 import { MONTHS, clp } from '../../lib/formato';
 
 interface Props {
   morosos: MorosoCaja[];
+  /** Quienes deben canchas de partidos (cobro por partido). */
+  deudoresCancha?: DeudorCancha[];
   copiedAll: boolean;
   setCopiedAll: Dispatch<SetStateAction<boolean>>;
   copiedPlayer: string | null;
@@ -11,7 +13,56 @@ interface Props {
   now: Date;
 }
 
-export function PestanaMorosidad({ morosos, copiedAll, setCopiedAll, copiedPlayer, setCopiedPlayer, now }: Props) {
+const fechaCorta = (fecha: string) =>
+  fecha ? new Date(fecha).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }) : '';
+
+export function PestanaMorosidad({ morosos, deudoresCancha = [], copiedAll, setCopiedAll, copiedPlayer, setCopiedPlayer, now }: Props) {
+  const deudaCanchas = deudoresCancha.reduce((s, d) => s + d.total, 0);
+  const copiarCancha = (d: DeudorCancha) => {
+    const lineas = d.partidos.map((p) => `• ${fechaCorta(p.fecha)}${p.lugar ? ` (${p.lugar})` : ''}: ${clp(p.saldo)}${p.pagado > 0 ? `, ya abonaste ${clp(p.pagado)}` : ''}`).join('\n');
+    const msg = `Hola ${d.name.split(' ')[0]}! 👋\nTe quedó pendiente la cancha de:\n${lineas}\n\n💰 Total: ${clp(d.total)}${d.partidos.length > 1 ? '\n\nPuedes ir abonando, no tiene que ser todo de una vez.' : ''}`;
+    navigator.clipboard.writeText(msg);
+    setCopiedPlayer(`cancha-${d.id}`);
+    setTimeout(() => setCopiedPlayer(null), 2500);
+  };
+  const seccionCanchas = deudoresCancha.length === 0 ? null : (
+    <div className="space-y-3">
+      <div className="flex items-baseline justify-between px-1">
+        <h3 className="text-xs font-black uppercase tracking-widest" style={{ color: '#ffd08b' }}>Canchas pendientes</h3>
+        <span className="text-sm font-black text-white">{clp(deudaCanchas)}</span>
+      </div>
+      {deudoresCancha.map((d) => (
+        <div key={d.id} className="rounded-2xl p-4" style={{ background: 'rgba(0,0,0,0.15)', border: '1px solid rgba(255,208,139,0.15)' }}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-bold text-white text-sm">{d.name}{d.nickname && <span className="text-slate-400 font-normal ml-1 text-xs">"{d.nickname}"</span>}</p>
+              <div className="flex flex-wrap gap-1 mt-1">
+                {d.partidos.map((p) => (
+                  <span key={p.id} className="text-[11px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: 'rgba(255,208,139,0.1)', color: '#ffd08b', border: '1px solid rgba(255,208,139,0.2)' }}>
+                    ⚽ {fechaCorta(p.fecha)} · {clp(p.saldo)}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col items-end gap-2 shrink-0">
+              <p className="font-black text-white text-sm">{clp(d.total)}</p>
+              <button type="button" onClick={() => copiarCancha(d)}
+                className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-all"
+                style={{ background: copiedPlayer === `cancha-${d.id}` ? 'rgba(68,243,169,0.15)' : 'rgba(255,255,255,0.05)', color: copiedPlayer === `cancha-${d.id}` ? '#44f3a9' : 'rgba(255,255,255,0.4)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                {copiedPlayer === `cancha-${d.id}` ? '✅ Copiado' : '📋 WhatsApp'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  // Equipo que cobra solo por partido (sin cuotas atrasadas): solo canchas.
+  if (morosos.length === 0 && deudoresCancha.length > 0) {
+    return <div className="fade-in space-y-6">{seccionCanchas}</div>;
+  }
+
   return (
     <div className="fade-in space-y-6">
       {/* Summary row */}
@@ -108,6 +159,7 @@ export function PestanaMorosidad({ morosos, copiedAll, setCopiedAll, copiedPlaye
           </div>
         </>
       )}
+      {seccionCanchas}
     </div>
   );
 }

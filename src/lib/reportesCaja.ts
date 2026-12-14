@@ -2,10 +2,10 @@
  * Reportes de Caja para descargar (CSV) o imprimir como PDF.
  * Solo arman texto; no tocan la base de datos ni la pantalla.
  */
-import type { FilaCuota, Movimiento } from './api/finanzas';
+import type { CanchasCaja, FilaCuota, Movimiento } from './api/finanzas';
 import { MONTHS, clp, escapeHtml } from './formato';
 
-export type PestanaCaja = 'cuotas' | 'ingresos' | 'gastos' | 'morosidad';
+export type PestanaCaja = 'cuotas' | 'canchas' | 'ingresos' | 'gastos' | 'morosidad';
 
 export interface DatosReporte {
   pestana: PestanaCaja;
@@ -16,7 +16,10 @@ export interface DatosReporte {
   expenses: Movimiento[];
   totalCashIncomes: number;
   totalExpenses: number;
+  canchas?: CanchasCaja;
 }
+
+const fechaPartido = (fecha: string) => (fecha ? new Date(fecha).toLocaleDateString('es-CL') : '');
 
 /** Convierte filas en texto CSV, con comillas dobles escapadas. */
 export function aCsv(filas: unknown[][]): string {
@@ -30,6 +33,13 @@ export function csvDeCaja(d: DatosReporte): { nombre: string; filas: unknown[][]
     return {
       nombre: `cuotas-${mes}-${d.year}`,
       filas: [['Jugador', 'Estado', 'Monto Pagado', 'Mes', 'Año'], ...d.payments.map((p) => [p.name, p.status, p.amount, mes, d.year])],
+    };
+  }
+  if (d.pestana === 'canchas') {
+    return {
+      nombre: 'cobro-canchas',
+      filas: [['Fecha', 'Lugar', 'Jugadores', 'Pagaron', 'Recaudado', 'Por cobrar', 'Costo cancha'],
+        ...(d.canchas?.partidos ?? []).map((p) => [fechaPartido(p.fecha), p.lugar ?? '', p.total, p.pagados, p.recaudado, p.porCobrar, p.costoCancha ?? ''])],
     };
   }
   const esIngresos = d.pestana === 'ingresos';
@@ -109,6 +119,27 @@ export function htmlDeCaja(d: DatosReporte): string {
                 <td>${escapeHtml(p.name)}${p.nickname ? ` <span class="nick">"${escapeHtml(p.nickname)}"</span>` : ''}</td>
                 <td><span class="badge ${p.status === 'Pagado' ? 'badge-paid' : 'badge-pending'}">${escapeHtml(p.status)}</span></td>
                 <td>${clp(p.amount)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+  } else if (d.pestana === 'canchas') {
+    title = 'Cobro de canchas por partido';
+    const partidos = d.canchas?.partidos ?? [];
+    cuerpo = `
+        <div class="summary">
+          <span>💰 Recaudado: <b>${clp(d.canchas?.recaudado ?? 0)}</b></span>
+          <span>⏳ Por cobrar: <b>${clp(partidos.reduce((s, p) => s + p.porCobrar, 0))}</b></span>
+        </div>
+        <table>
+          <thead><tr><th>Fecha</th><th>Lugar</th><th>Pagaron</th><th>Recaudado</th><th>Por cobrar</th></tr></thead>
+          <tbody>
+            ${partidos.map((p) => `
+              <tr class="${p.porCobrar > 0 ? 'pending' : 'paid'}">
+                <td>${fechaPartido(p.fecha)}</td>
+                <td>${escapeHtml(p.lugar ?? '')}</td>
+                <td>${p.pagados} de ${p.total}</td>
+                <td>${clp(p.recaudado)}</td>
+                <td>${clp(p.porCobrar)}</td>
               </tr>`).join('')}
           </tbody>
         </table>`;

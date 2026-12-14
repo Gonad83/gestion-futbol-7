@@ -6,6 +6,7 @@
  * puras para poder probarlas sin base de datos.
  */
 import { supabase, withTimeout } from '../supabase';
+import { modoCobroDe, pagaCuota, type ModoCobro } from '../cobro';
 import { applyRebalancePlan, planHasChanges, planRebalance, type PaymentRow } from '../paymentLedger';
 import { esAbono, recibido as recibidoDe, totalRecibido, type FilaDinero } from '../cuotas';
 
@@ -17,6 +18,7 @@ export interface JugadorCaja {
   nickname: string | null;
   status: string;
   created_at: string | null;
+  paga_cuota?: boolean | null;
 }
 
 /** Una fila de la tabla de cuotas: un jugador en el mes elegido. */
@@ -64,7 +66,52 @@ export interface Movimiento {
   created_at?: string;
 }
 
+/** Un partido con cobro de cancha, para la pestaña Canchas de Caja. */
+export interface PartidoCobro {
+  match_id: string;
+  fecha: string;
+  lugar: string | null;
+  costoCancha: number | null;
+  recaudado: number;
+  porCobrar: number;
+  pagados: number;
+  deben: number;
+  total: number;
+  /** Cada jugador del partido, para marcar pagos desde Caja. */
+  filas: FilaCanchaJugador[];
+}
+
+export interface FilaCanchaJugador {
+  id: string;
+  player_id: string;
+  name: string;
+  nickname: string | null;
+  monto: number;
+  pagado: number;
+  estado: 'Pendiente' | 'Pagado' | 'Exento';
+}
+
+/** Un jugador que debe canchas de uno o más partidos. */
+export interface DeudorCancha {
+  id: string;
+  name: string;
+  nickname: string | null;
+  partidos: { id: string; match_id: string; fecha: string; lugar: string | null; monto: number; saldo: number; pagado: number }[];
+  total: number;
+}
+
+export interface CanchasCaja {
+  partidos: PartidoCobro[];
+  deudores: DeudorCancha[];
+  /** Todo lo recibido por canchas (con abonos). */
+  recaudado: number;
+  /** Lo recibido por canchas de partidos del mes elegido. */
+  recaudadoMes: number;
+}
+
 export interface DatosCaja {
+  modoCobro: ModoCobro;
+  canchas: CanchasCaja;
   quota: number;
   settingsId: number | null;
   payments: FilaCuota[];
@@ -178,12 +225,12 @@ const suma = (filas: { amount: number | string | null }[]) => filas.reduce((acc,
 
 /** Totales e indicadores que se muestran arriba de Caja. */
 export function resumenDeCaja(
-  datos: Pick<DatosCaja, 'payments' | 'morosos' | 'allPaidAmount' | 'expenses' | 'cashIncomes'>,
+  datos: Pick<DatosCaja, 'payments' | 'morosos' | 'allPaidAmount' | 'expenses' | 'cashIncomes'> & { canchas?: CanchasCaja },
   hoy: Date = new Date(),
 ): ResumenCaja {
   const totalCashIncomes = suma(datos.cashIncomes);
   const totalExpenses = suma(datos.expenses);
-  const balance = datos.allPaidAmount + totalCashIncomes - totalExpenses;
+  const balance = datos.allPaidAmount + (datos.canchas?.recaudado ?? 0) + totalCashIncomes - totalExpenses;
 
   // Gasto promedio de los meses que tuvieron gastos.
   const porMes: Record<string, number> = {};
@@ -210,7 +257,8 @@ export function resumenDeCaja(
     totalActivePlayers,
     tasaMora: totalActivePlayers > 0 ? Math.round((morososThisMonth / totalActivePlayers) * 100) : 0,
     // Lo recibido en el mes: meses pagados y abonos (amount ya es solo lo recibido).
-    monthlyIncome: suma(datos.payments),
+    // Más lo cobrado por canchas de los partidos del mes.
+    monthlyIncome: suma(datos.payments) + (datos.canchas?.recaudadoMes ?? 0),
   };
 }
 
@@ -247,12 +295,16 @@ let reacomodando = false;
  */
 export async function cargarCaja(teamId: number, month: number, year: number, isAdmin: boolean): Promise<DatosCaja> {
   // 1. Jugadores: los vigentes para la tabla y todos para el saldo.
-  const [jugadores, todos] = await Promise.all([
+  const [jugadoresTodos, todos, equipoRes] = await Promise.all([
     filas<JugadorCaja>(
-      supabase.from('players').select('id, name, nickname, status, created_at').in('status', ['Activo', 'Lesionado']).eq('team_id', teamId),
+      supabase.from('players').select('id, name, nickname, status, created_at, paga_cuota').in('status', ['Activo', 'Lesionado']).eq('team_id', teamId),
     ),
     filas<{ id: string }>(supabase.from('players').select('id').eq('team_id', teamId)),
+    withTimeout(Promise.resolve(supabase.from('team_settings').select('modo_cobro').eq('id', teamId).single()), 10000),
   ]);
+  // Solo a quien le toca cuota se le arma la tabla de cuotas y la morosidad mensual.
+  const modoCobro = modoCobroDe(equipoRes.data?.modo_cobro);
+  const jugadores = jugadoresTodos.filter((p) => pagaCuota(modoCobro, p.paga_cuota));
   const playerIds = jugadores.map((p) => p.id);
   const allPlayerIds = todos.map((p) => p.id);
 
@@ -292,6 +344,11 @@ export async function cargarCaja(teamId: number, month: number, year: number, is
   }
 
   return {
+    modoCobro,
+    canchas: await cargarCanchas(teamId, month, year).catch((e) => {
+      console.error('Error cargando cobros de cancha:', e);
+      return CANCHAS_VACIAS;
+    }),
     quota,
     settingsId: settingsRes.data?.id ?? null,
     payments: cuotasDelMes(jugadores, historial, month, year),
@@ -301,6 +358,73 @@ export async function cargarCaja(teamId: number, month: number, year: number, is
     expenses,
     cashIncomes,
   };
+}
+
+export const CANCHAS_VACIAS: CanchasCaja = { partidos: [], deudores: [], recaudado: 0, recaudadoMes: 0 };
+
+interface FilaCancha {
+  id: string;
+  match_id: string;
+  player_id: string;
+  monto: number;
+  pagado: number;
+  estado: 'Pendiente' | 'Pagado' | 'Exento';
+  matches: { date: string; location: string | null; costo_cancha: number | null } | null;
+  players: { name: string; nickname: string | null } | null;
+}
+
+/** Arma partidos y deudores de cancha a partir de las filas de pagos_partido. */
+export function canchasDeCaja(filasCancha: FilaCancha[], month: number, year: number): CanchasCaja {
+  const porPartido = new Map<string, PartidoCobro>();
+  const porJugador = new Map<string, DeudorCancha>();
+  let recaudado = 0;
+  let recaudadoMes = 0;
+  for (const f of filasCancha) {
+    const fecha = f.matches?.date ?? '';
+    const pagado = Number(f.pagado || 0);
+    const saldo = f.estado === 'Exento' ? 0 : Math.max(0, Number(f.monto) - pagado);
+    recaudado += pagado;
+    const d = fecha ? new Date(fecha) : null;
+    if (d && d.getMonth() + 1 === month && d.getFullYear() === year) recaudadoMes += pagado;
+
+    const p = porPartido.get(f.match_id) ?? {
+      match_id: f.match_id, fecha, lugar: f.matches?.location ?? null, costoCancha: f.matches?.costo_cancha ?? null,
+      recaudado: 0, porCobrar: 0, pagados: 0, deben: 0, total: 0, filas: [],
+    };
+    p.filas.push({
+      id: f.id, player_id: f.player_id, name: f.players?.name ?? 'Jugador', nickname: f.players?.nickname ?? null,
+      monto: Number(f.monto), pagado, estado: f.estado,
+    });
+    p.recaudado += pagado;
+    p.porCobrar += saldo;
+    p.total += 1;
+    if (f.estado === 'Pagado') p.pagados += 1;
+    if (saldo > 0) p.deben += 1;
+    porPartido.set(f.match_id, p);
+
+    if (saldo > 0 && f.players) {
+      const j = porJugador.get(f.player_id) ?? { id: f.player_id, name: f.players.name, nickname: f.players.nickname, partidos: [], total: 0 };
+      j.partidos.push({ id: f.id, match_id: f.match_id, fecha, lugar: f.matches?.location ?? null, monto: Number(f.monto), saldo, pagado });
+      j.total += saldo;
+      porJugador.set(f.player_id, j);
+    }
+  }
+  const deudores = [...porJugador.values()]
+    .map((j) => ({ ...j, partidos: j.partidos.sort((a, b) => a.fecha.localeCompare(b.fecha)) }))
+    .sort((a, b) => b.total - a.total);
+  const partidos = [...porPartido.values()]
+    .map((p) => ({ ...p, filas: p.filas.sort((a, b) => a.name.localeCompare(b.name, 'es')) }))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+  return { partidos, deudores, recaudado, recaudadoMes };
+}
+
+async function cargarCanchas(teamId: number, month: number, year: number): Promise<CanchasCaja> {
+  const datos = await filas<FilaCancha>(
+    supabase.from('pagos_partido')
+      .select('id, match_id, player_id, monto, pagado, estado, matches(date, location, costo_cancha), players(name, nickname)')
+      .eq('team_id', teamId),
+  );
+  return canchasDeCaja(datos, month, year);
 }
 
 // ── Escrituras ───────────────────────────────────────────────────────────────

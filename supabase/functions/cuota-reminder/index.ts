@@ -257,7 +257,7 @@ serve(async (req) => {
     if (hoy.month <= 2) return json({ ok: true, mensaje: 'Enero y febrero no tienen cuota.', enviados: 0 });
 
     const { data: equipos, error: errEquipos } = await db.from('team_settings')
-      .select('id, team_name, owner_id, quota_amount, payment_link, payment_button_enabled, logo_url, banner_url, aviso_cuotas');
+      .select('id, team_name, owner_id, quota_amount, payment_link, payment_button_enabled, logo_url, banner_url, aviso_cuotas, modo_cobro');
     if (errEquipos) throw errEquipos;
 
     const resumen: unknown[] = [];
@@ -266,13 +266,17 @@ serve(async (req) => {
       const nombreEquipo = String(equipo.team_name || 'MiClubPro');
       // El capitán apagó los avisos de cuota en Ajustes (la prueba manual igual sale).
       if (equipo.aviso_cuotas === false && !prueba) { resumen.push({ equipo: nombreEquipo, omitido: 'Aviso apagado en Ajustes' }); continue; }
+      // Equipo que cobra solo por partido: no tiene cuota mensual.
+      if (equipo.modo_cobro === 'partido') { resumen.push({ equipo: nombreEquipo, omitido: 'Cobra por partido' }); continue; }
       const cuota = Number(equipo.quota_amount ?? CUOTA_POR_DEFECTO);
       if (!(cuota > 0)) continue;
 
-      const { data: jugadores, error: errJug } = await db.from('players')
-        .select('id, name, email, notify, created_at')
+      const { data: todos, error: errJug } = await db.from('players')
+        .select('id, name, email, notify, created_at, paga_cuota')
         .eq('team_id', equipo.id).in('status', ['Activo', 'Lesionado']);
       if (errJug) throw errJug;
+      // Mixto: quien paga por partido no recibe aviso de cuota.
+      const jugadores = (todos ?? []).filter((j) => equipo.modo_cobro !== 'mixto' || j.paga_cuota !== false);
       if (!jugadores?.length) continue;
 
       const { data: pagos, error: errPagos } = await db.from('payments')

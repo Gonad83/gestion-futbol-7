@@ -128,6 +128,11 @@ function HojaRevision({ lista, cuota, cerrar, revisado }: { lista: Comprobante[]
                 Subido el {format(new Date(c.created_at), "d 'de' MMMM, HH:mm", { locale: es })}
                 {lista.length > 1 && ` · quedan ${lista.length}`}
               </p>
+              <p className="text-xs font-bold mt-0.5" style={{ color: c.match_id ? '#ffd08b' : '#9acbff' }}>
+                {c.match_id
+                  ? `⚽ Cancha del partido${c.matches?.date ? ` del ${format(new Date(c.matches.date), "d 'de' MMMM", { locale: es })}` : ''}`
+                  : '💰 Cuota mensual'}
+              </p>
             </div>
             <button type="button" onClick={cerrar} disabled={!!trabajando} aria-label="Cerrar" className="w-11 h-11 rounded-full flex items-center justify-center text-white/60 cursor-pointer" style={{ background: '#262a31' }}>
               <X size={18} />
@@ -171,7 +176,7 @@ function HojaRevision({ lista, cuota, cerrar, revisado }: { lista: Comprobante[]
                 <ScanText size={13} className="shrink-0" /> Ojo: en la imagen se lee {clp(Number(c.monto_leido))}. Toca para usar ese monto.
               </button>
             ))}
-            <p className="text-xs text-white/50 mt-1.5">Corrígelo si no coincide con la transferencia. Se aplica primero al mes pendiente más antiguo.</p>
+            <p className="text-xs text-white/50 mt-1.5">Corrígelo si no coincide con la transferencia. {c.match_id ? 'Se registra en la cancha de ese partido.' : 'Se aplica primero al mes pendiente más antiguo.'}</p>
           </div>
 
           {rechazando ? (

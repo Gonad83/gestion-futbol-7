@@ -7,9 +7,15 @@ import { supabase } from '../../lib/supabase';
 import { Capa } from '../../components/Capa';
 import { aviso, confirmar } from '../../lib/avisos';
 import { clp } from '../../lib/formato';
+import { modoCobroDe, pagaCuota, saldoDe, type ModoCobro } from '../../lib/cobro';
 import {
   misComprobantes, problemaDelArchivo, retirarComprobante, subirComprobante, type Comprobante, type EstadoComprobante,
 } from '../../lib/api/comprobantes';
+
+/** Una cancha que el jugador todavía debe. */
+interface CanchaPendiente { match_id: string; fecha: string; lugar: string | null; saldo: number; pagado: number }
+
+const fechaCorta = (fecha: string) => format(new Date(fecha), "EEE d MMM", { locale: es });
 
 const ESTADO: Record<EstadoComprobante, { texto: string; color: string; fondo: string; Icono: typeof Clock }> = {
   por_revisar: { texto: 'Por revisar', color: '#ffd08b', fondo: 'rgba(255,208,139,0.12)', Icono: Clock },
@@ -25,7 +31,29 @@ const ESTADO: Record<EstadoComprobante, { texto: string; color: string; fondo: s
 export function MisPagos({ playerId, teamId }: { playerId: string; teamId: number }) {
   const [lista, setLista] = useState<Comprobante[]>([]);
   const [cuota, setCuota] = useState(0);
-  const [abierta, setAbierta] = useState(false);
+  // Llegó desde "Subir comprobante" de un partido: abre la hoja con ese partido elegido.
+  const [partidoElegido, setPartidoElegido] = useState<string | null>(() => new URLSearchParams(window.location.search).get('partido'));
+  const [abierta, setAbierta] = useState(() => !!new URLSearchParams(window.location.search).get('partido'));
+  const [modo, setModo] = useState<ModoCobro>('mensual');
+  const [pagaCuotaJugador, setPagaCuotaJugador] = useState(true);
+  const [canchas, setCanchas] = useState<CanchaPendiente[]>([]);
+  const [link, setLink] = useState('');
+
+  useEffect(() => {
+    supabase.from('pagos_partido').select('match_id, monto, pagado, estado, matches(date, location)')
+      .eq('player_id', playerId).eq('estado', 'Pendiente')
+      .then(({ data }) => setCanchas(
+        ((data ?? []) as unknown as { match_id: string; monto: number; pagado: number; estado: 'Pendiente'; matches: { date: string; location: string | null } | null }[])
+          .map(f => ({ match_id: f.match_id, fecha: f.matches?.date ?? '', lugar: f.matches?.location ?? null, saldo: saldoDe(f), pagado: Number(f.pagado) }))
+          .filter(f => f.saldo > 0)
+          .sort((a, b) => a.fecha.localeCompare(b.fecha)),
+      ));
+  }, [playerId]);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('partido')) {
+      document.getElementById('mis-pagos')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
 
   const cargar = useCallback(async () => {
     let nueva: Comprobante[] = [];
@@ -35,9 +63,17 @@ export function MisPagos({ playerId, teamId }: { playerId: string; teamId: numbe
 
   useEffect(() => {
     misComprobantes(playerId).then(setLista, () => setLista([]));
-    supabase.from('team_settings').select('quota_amount').eq('id', teamId).single()
-      .then(({ data }) => setCuota(Number(data?.quota_amount) || 0));
+    supabase.from('team_settings').select('quota_amount, modo_cobro, payment_link, payment_button_enabled').eq('id', teamId).single()
+      .then(({ data }) => {
+        setCuota(Number(data?.quota_amount) || 0);
+        setModo(modoCobroDe(data?.modo_cobro));
+        setLink(data?.payment_button_enabled ? data?.payment_link || '' : '');
+      });
+    supabase.from('players').select('paga_cuota').eq('id', playerId).maybeSingle()
+      .then(({ data }) => setPagaCuotaJugador(data?.paga_cuota !== false));
   }, [playerId, teamId]);
+
+  const conCuota = pagaCuota(modo, pagaCuotaJugador);
 
   const retirar = async (c: Comprobante) => {
     if (!(await confirmar('¿Retirar este comprobante? Podrás subir otro.'))) return;
@@ -45,11 +81,34 @@ export function MisPagos({ playerId, teamId }: { playerId: string; teamId: numbe
   };
 
   return (
-    <section className="rounded-[20px] p-4" style={{ background: '#181c22', border: '1px solid rgba(255,255,255,0.05)' }}>
+    <section id="mis-pagos" className="rounded-[20px] p-4 scroll-mt-4" style={{ background: '#181c22', border: '1px solid rgba(255,255,255,0.05)' }}>
       <div className="flex items-center justify-between gap-3 mb-3">
         <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-soccer-green">Mis pagos</h2>
-        {cuota > 0 && <span className="text-xs text-white/55">Cuota {clp(cuota)}</span>}
+        {cuota > 0 && conCuota && <span className="text-xs text-white/55">Cuota {clp(cuota)}</span>}
       </div>
+
+      {canchas.length > 0 && (
+        <div className="mb-4 rounded-2xl p-3" style={{ background: 'rgba(255,208,139,0.06)', border: '1px solid rgba(255,208,139,0.18)' }}>
+          <p className="text-[11px] font-black uppercase tracking-widest mb-2" style={{ color: '#ffd08b' }}>
+            Canchas por pagar · {clp(canchas.reduce((s, c) => s + c.saldo, 0))}
+          </p>
+          <ul className="space-y-1.5">
+            {canchas.map(c => (
+              <li key={c.match_id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="text-white/80 capitalize truncate">⚽ {c.fecha ? fechaCorta(c.fecha) : 'Partido'}{c.lugar ? ` · ${c.lugar}` : ''}</span>
+                <button type="button" onClick={() => { setPartidoElegido(c.match_id); setAbierta(true); }}
+                  className="shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg cursor-pointer" style={{ background: '#262a31', color: '#ffd08b' }}>
+                  {clp(c.saldo)} · Pagar
+                </button>
+              </li>
+            ))}
+          </ul>
+          {link && (
+            <a href={link} target="_blank" rel="noopener noreferrer" className="mt-3 h-10 rounded-xl flex items-center justify-center text-sm font-black"
+              style={{ background: '#ffd08b', color: '#2a1a00' }}>Pagar con el link del equipo</a>
+          )}
+        </div>
+      )}
 
       <button type="button" onClick={() => setAbierta(true)}
         className="w-full h-12 rounded-full flex items-center justify-center gap-2 font-headline font-bold text-[#003822] cursor-pointer"
@@ -70,7 +129,7 @@ export function MisPagos({ playerId, teamId }: { playerId: string; teamId: numbe
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-bold text-white tabular-nums">{clp(Number(c.monto_aprobado ?? c.amount))}</span>
                   <span className="block text-xs text-white/55 truncate">
-                    {format(new Date(c.created_at), "d MMM", { locale: es })} · <span style={{ color: e.color }}>{e.texto}</span>
+                    {format(new Date(c.created_at), "d MMM", { locale: es })}{c.match_id ? ` · cancha${c.matches?.date ? ` ${format(new Date(c.matches.date), 'd MMM', { locale: es })}` : ''}` : ''} · <span style={{ color: e.color }}>{e.texto}</span>
                     {c.status === 'rechazado' && c.motivo ? ` · ${c.motivo}` : ''}
                   </span>
                 </span>
@@ -87,17 +146,28 @@ export function MisPagos({ playerId, teamId }: { playerId: string; teamId: numbe
       )}
 
       {abierta && (
-        <HojaSubir playerId={playerId} teamId={teamId} cuota={cuota} cerrar={() => setAbierta(false)}
-          listo={() => { setAbierta(false); cargar(); aviso.ok('Comprobante enviado. Tu capitán lo revisará en Caja.'); }} />
+        <HojaSubir playerId={playerId} teamId={teamId} cuota={conCuota ? cuota : 0} conCuota={conCuota} canchas={canchas}
+          partidoInicial={partidoElegido}
+          cerrar={() => { setAbierta(false); setPartidoElegido(null); }}
+          listo={() => { setAbierta(false); setPartidoElegido(null); cargar(); aviso.ok('Comprobante enviado. Tu capitán lo revisará en Caja.'); }} />
       )}
     </section>
   );
 }
 
-function HojaSubir({ playerId, teamId, cuota, cerrar, listo }: { playerId: string; teamId: number; cuota: number; cerrar: () => void; listo: () => void }) {
+interface HojaSubirProps {
+  playerId: string; teamId: number; cuota: number; conCuota: boolean; canchas: CanchaPendiente[];
+  partidoInicial: string | null; cerrar: () => void; listo: () => void;
+}
+
+function HojaSubir({ playerId, teamId, cuota, conCuota, canchas, partidoInicial, cerrar, listo }: HojaSubirProps) {
+  // ¿Para qué es? '' = cuota mensual; si no, el id del partido.
+  const inicial = partidoInicial && canchas.some(c => c.match_id === partidoInicial) ? partidoInicial : (!conCuota && canchas[0] ? canchas[0].match_id : partidoInicial ?? '');
+  const [para, setPara] = useState(inicial);
+  const canchaElegida = canchas.find(c => c.match_id === para);
   const [archivo, setArchivo] = useState<File | null>(null);
   const [vista, setVista] = useState('');
-  const [monto, setMonto] = useState(cuota > 0 ? String(cuota) : '');
+  const [monto, setMonto] = useState(canchaElegida ? String(canchaElegida.saldo) : cuota > 0 ? String(cuota) : '');
   const [nota, setNota] = useState('');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -146,7 +216,8 @@ function HojaSubir({ playerId, teamId, cuota, cerrar, listo }: { playerId: strin
     setEnviando(true);
     setError('');
     try {
-      await subirComprobante({ teamId, playerId, monto: valor, montoLeido: leido, nota, archivo });
+      if (!para && !conCuota) { setError('Elige el partido que estás pagando.'); setEnviando(false); return; }
+      await subirComprobante({ teamId, playerId, monto: valor, montoLeido: leido, nota, archivo, matchId: para || null });
       listo();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo enviar.');
@@ -166,6 +237,26 @@ function HojaSubir({ playerId, teamId, cuota, cerrar, listo }: { playerId: strin
               <X size={18} />
             </button>
           </div>
+
+          {(canchas.length > 0 || (partidoInicial && !canchaElegida)) && (
+            <div>
+              <label htmlFor="cp-para" className="block text-xs font-bold text-white/65 mb-1.5">¿Qué estás pagando?</label>
+              <select id="cp-para" value={para} onChange={e => {
+                const nuevo = e.target.value;
+                setPara(nuevo);
+                const c = canchas.find(x => x.match_id === nuevo);
+                if (!montoEscrito.current) setMonto(c ? String(c.saldo) : cuota > 0 ? String(cuota) : '');
+              }} className="w-full h-12 px-3 rounded-2xl text-[15px] text-white outline-none" style={{ background: '#10141a', border: '1.5px solid #262a31' }}>
+                {conCuota && <option value="">Cuota mensual</option>}
+                {canchas.map(c => (
+                  <option key={c.match_id} value={c.match_id}>Cancha {c.fecha ? fechaCorta(c.fecha) : ''} · {clp(c.saldo)}</option>
+                ))}
+                {partidoInicial && !canchaElegida && !canchas.some(c => c.match_id === partidoInicial) && (
+                  <option value={partidoInicial}>Cancha del partido</option>
+                )}
+              </select>
+            </div>
+          )}
 
           <input ref={input} type="file" accept="image/*,application/pdf" className="sr-only" aria-label="Archivo del comprobante"
             onChange={e => { elegir(e.target.files?.[0]); e.target.value = ''; }} />
@@ -209,7 +300,7 @@ function HojaSubir({ playerId, teamId, cuota, cerrar, listo }: { playerId: strin
                 <p className="text-xs text-white/50 mt-1.5">No pudimos leer el monto automáticamente: escríbelo tú.</p>
               )}
             </div>
-            {cuota > 0 && valor > cuota && <p className="text-xs text-white/55 mt-1.5">Cubre más de un mes: el saldo pasa a los meses siguientes.</p>}
+            {!para && cuota > 0 && valor > cuota && <p className="text-xs text-white/55 mt-1.5">Cubre más de un mes: el saldo pasa a los meses siguientes.</p>}
           </div>
 
           <div>

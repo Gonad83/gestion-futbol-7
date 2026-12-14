@@ -8,6 +8,7 @@
  */
 import { supabase } from '../supabase';
 import { applyRebalancePlan, planRebalance } from '../paymentLedger';
+import { registrarPagoCancha, sincronizarCobro } from './cobroPartido';
 
 export const BUCKET_COMPROBANTES = 'comprobantes';
 export const TAMANO_MAXIMO = 5 * 1024 * 1024;
@@ -29,6 +30,9 @@ export interface Comprobante {
   monto_leido: number | null;
   reviewed_at: string | null;
   created_at: string;
+  /** Si es la cancha de un partido (y no la cuota). */
+  match_id?: string | null;
+  matches?: { date: string; location: string | null } | null;
   players?: { name: string; photo_url: string | null; created_at: string | null } | null;
 }
 
@@ -49,7 +53,7 @@ const extension = (archivo: File) => {
 };
 
 /** Sube el archivo y crea el comprobante "por revisar". Si falla el registro, borra el archivo. */
-export async function subirComprobante(datos: { teamId: number; playerId: string; monto: number; montoLeido?: number | null; nota: string; archivo: File }) {
+export async function subirComprobante(datos: { teamId: number; playerId: string; monto: number; montoLeido?: number | null; nota: string; archivo: File; matchId?: string | null }) {
   const ruta = `${datos.teamId}/${datos.playerId}/${crypto.randomUUID()}.${extension(datos.archivo)}`;
   const { error: errArchivo } = await supabase.storage.from(BUCKET_COMPROBANTES)
     .upload(ruta, datos.archivo, { contentType: datos.archivo.type || undefined, upsert: false });
@@ -58,6 +62,7 @@ export async function subirComprobante(datos: { teamId: number; playerId: string
   const { error } = await supabase.from('comprobantes').insert([{
     team_id: datos.teamId, player_id: datos.playerId, amount: datos.monto,
     file_path: ruta, nota: datos.nota.trim() || null, monto_leido: datos.montoLeido ?? null,
+    match_id: datos.matchId || null,
   }]);
   if (error) {
     await supabase.storage.from(BUCKET_COMPROBANTES).remove([ruta]);
@@ -66,7 +71,7 @@ export async function subirComprobante(datos: { teamId: number; playerId: string
 }
 
 export async function misComprobantes(playerId: string): Promise<Comprobante[]> {
-  const { data, error } = await supabase.from('comprobantes').select('*')
+  const { data, error } = await supabase.from('comprobantes').select('*, matches(date, location)')
     .eq('player_id', playerId).order('created_at', { ascending: false }).limit(12);
   if (error) throw error;
   return (data ?? []) as Comprobante[];
@@ -81,7 +86,7 @@ export async function retirarComprobante(c: Comprobante) {
 
 export async function comprobantesPorRevisar(teamId: number): Promise<Comprobante[]> {
   const { data, error } = await supabase.from('comprobantes')
-    .select('*, players(name, photo_url, created_at)')
+    .select('*, players(name, photo_url, created_at), matches(date, location)')
     .eq('team_id', teamId).eq('status', 'por_revisar').order('created_at');
   if (error) throw error;
   return (data ?? []) as Comprobante[];
@@ -107,6 +112,10 @@ export async function aprobarComprobante(c: Comprobante, monto: number, cuota: n
   if (!marcado?.length) throw new Error('Este comprobante ya fue revisado.');
 
   try {
+    if (c.match_id) {
+      await pagarCanchaConComprobante(c.match_id, c.player_id, monto);
+      return;
+    }
     const { data: filas, error: errFilas } = await supabase.from('payments').select('*').eq('player_id', c.player_id);
     if (errFilas) throw errFilas;
     await applyRebalancePlan(supabase, planRebalance(filas ?? [], c.player_id, c.players?.created_at, cuota, monto, 'Transferencia'));
@@ -115,6 +124,18 @@ export async function aprobarComprobante(c: Comprobante, monto: number, cuota: n
       .update({ status: 'por_revisar', monto_aprobado: null, reviewed_at: null, reviewed_by: null }).eq('id', c.id);
     throw e;
   }
+}
+
+/** Registra lo aprobado en la cancha del partido; si aún no está en la lista de cobro, la actualiza. */
+async function pagarCanchaConComprobante(matchId: string, playerId: string, monto: number) {
+  const buscar = () => supabase.from('pagos_partido').select('id, monto, pagado').eq('match_id', matchId).eq('player_id', playerId).maybeSingle();
+  let { data: fila } = await buscar();
+  if (!fila) {
+    await sincronizarCobro(matchId);
+    ({ data: fila } = await buscar());
+  }
+  if (!fila) throw new Error('Este jugador no está en la lista de cobro de ese partido (¿confirmó?).');
+  await registrarPagoCancha({ id: fila.id, monto: Number(fila.monto), pagado: Number(fila.pagado) }, monto, 'Transferencia');
 }
 
 export async function rechazarComprobante(c: Comprobante, motivo: string, revisor: string | null) {
