@@ -13,7 +13,7 @@ export interface AsistenciaT { match_id: string; player_id: string; status: stri
 export interface ArmadoT { match_id: string; a: string[]; b: string[] }
 export interface StatT { match_id: string; player_id: string; equipo: string | null; goles: number; asistencias: number }
 export interface MvpT { match_id: string; player_id: string }
-export interface JugadorT { id: string; name: string; nickname?: string | null; rating?: number | null; created_at?: string | null; status?: string | null }
+export interface JugadorT { id: string; name: string; nickname?: string | null; rating?: number | null; created_at?: string | null; status?: string | null; position?: string | null }
 
 /** Partidos deportivos ya jugados, en cualquier orden; el resto también en bruto. */
 export interface DatosTemporada {
@@ -224,4 +224,32 @@ export function resumenTemporada(d: DatosTemporada, jugador: JugadorT, anio: num
     mesTop: max > 0 ? MESES[porMes.indexOf(max)] : null,
     socio: socio && socio.veces >= 2 ? socio : null,
   };
+}
+
+/** Cada partido del año, en orden, y si el jugador estuvo. Con las mismas reglas que resumenTemporada. */
+export function partidosDelAnio(d: DatosTemporada, jugador: JugadorT, anio: number): { id: string; mes: number; jugo: boolean }[] {
+  const { asistencia, stat } = indices(d);
+  return partidosDesdeAlta(d, jugador)
+    .filter((p) => new Date(p.date).getFullYear() === anio)
+    .map((p) => {
+      const clave = `${p.id}|${jugador.id}`;
+      return { id: p.id, mes: new Date(p.date).getMonth(), jugo: jugo(asistencia.get(clave), stat.has(clave)) };
+    });
+}
+
+export const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+/** Filas de la imagen para compartir: solo lo que tiene algo que mostrar. */
+export function filasTarjeta(r: ResumenTemporada): { etiqueta: string; valor: string }[] {
+  const conResultado = r.ganados + r.empatados + r.perdidos > 0;
+  return [
+    { etiqueta: 'Partidos jugados', valor: `${r.jugados} de ${r.partidosEquipo}` },
+    { etiqueta: 'Asistencia', valor: `${r.asistenciaPct}%` },
+    ...(r.goles || r.asistencias ? [{ etiqueta: 'Goles · asistencias', valor: `${r.goles} · ${r.asistencias}` }] : []),
+    ...(conResultado ? [{ etiqueta: 'Récord', valor: `${r.ganados}G ${r.empatados}E ${r.perdidos}P` }] : []),
+    ...(r.mvps ? [{ etiqueta: 'MVP', valor: plural(r.mvps, 'vez', 'veces') }] : []),
+    ...(r.mejorRacha > 1 ? [{ etiqueta: 'Mejor racha', valor: plural(r.mejorRacha, 'partido', 'partidos') }] : []),
+    ...(r.socio ? [{ etiqueta: 'Socio en la cancha', valor: r.socio.nombre }] : []),
+    ...(r.mesTop ? [{ etiqueta: 'Mes más futbolero', valor: r.mesTop }] : []),
+  ];
 }

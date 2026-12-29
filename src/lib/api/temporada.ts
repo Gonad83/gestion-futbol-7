@@ -20,7 +20,7 @@ export async function cargarTemporada(teamId: number, desde: string): Promise<Da
     supabase.from('matches').select('id, date, goles_a, goles_b')
       .eq('team_id', teamId).eq('event_type', 'Deportivo').neq('status', 'Cancelado')
       .gte('date', desde).lt('date', new Date().toISOString()).order('date'),
-    supabase.from('players').select('id, name, nickname, rating, created_at, status').eq('team_id', teamId),
+    supabase.from('players').select('id, name, nickname, rating, created_at, status, position').eq('team_id', teamId),
   ]);
   if (partidosRes.error) throw new Error(partidosRes.error.message);
   if (jugadoresRes.error) throw new Error(jugadoresRes.error.message);

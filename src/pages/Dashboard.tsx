@@ -9,6 +9,7 @@ import { TarjetaParticipaciones } from './dashboard/TarjetaParticipaciones';
 import { TarjetaGoleadores } from './dashboard/TarjetaGoleadores';
 import { AvisosCelular } from '../components/AvisosCelular';
 import { PedidosRefuerzo } from './profile/MiRefuerzo';
+import { TarjetaWrapped } from './dashboard/TarjetaWrapped';
 import { ModalAsistencia } from './dashboard/ModalAsistencia';
 import { TarjetaTitular } from './dashboard/TarjetaTitular';
 
@@ -46,6 +47,8 @@ export default function Dashboard() {
     <div className="fade-in pb-20 md:pb-0 max-w-5xl mx-auto space-y-5">
       <SaludoInicio nombre={nombre} rol={rol} codigo={isAdmin ? d.teamSettings.join_code : null} portada={d.teamSettings.banner_url}
         onCambiarPortada={isAdmin ? d.cambiarPortada : undefined} />
+
+      {(d.myPlayer || isAdmin) && <TarjetaWrapped />}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
         <div className="lg:col-span-3 space-y-5">

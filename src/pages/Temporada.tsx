@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Share2 } from 'lucide-react';
+import { ArrowLeft, Play, Share2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabase';
 import { cargarTemporada } from '../lib/api/temporada';
-import { resumenTemporada, type ResumenTemporada } from '../lib/temporada';
+import { filasTarjeta, plural, resumenTemporada, type ResumenTemporada } from '../lib/temporada';
+import { anioWrapped } from '../lib/wrapped';
 import { compartirImagen, dibujarTarjeta } from '../lib/tarjetaImagen';
 import { aviso } from '../lib/avisos';
 
@@ -16,8 +17,6 @@ function Dato({ valor, texto, color = '#fff' }: { valor: string | number; texto:
     </div>
   );
 }
-
-const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 /** "Mi temporada": el resumen del año de cada jugador, para ver y compartir. */
 export default function Temporada() {
@@ -56,17 +55,7 @@ export default function Temporada() {
     if (!resumen) return;
     setCompartiendo(true);
     try {
-      const filas = [
-        { etiqueta: 'Partidos jugados', valor: `${resumen.jugados} de ${resumen.partidosEquipo}` },
-        { etiqueta: 'Asistencia', valor: `${resumen.asistenciaPct}%` },
-        ...(resumen.goles || resumen.asistencias ? [{ etiqueta: 'Goles · asistencias', valor: `${resumen.goles} · ${resumen.asistencias}` }] : []),
-        ...(record ? [{ etiqueta: 'Récord', valor: record }] : []),
-        ...(resumen.mvps ? [{ etiqueta: 'MVP', valor: plural(resumen.mvps, 'vez', 'veces') }] : []),
-        ...(resumen.mejorRacha > 1 ? [{ etiqueta: 'Mejor racha', valor: plural(resumen.mejorRacha, 'partido', 'partidos') }] : []),
-        ...(resumen.socio ? [{ etiqueta: 'Socio en la cancha', valor: resumen.socio.nombre }] : []),
-        ...(resumen.mesTop ? [{ etiqueta: 'Mes más futbolero', valor: resumen.mesTop }] : []),
-      ];
-      const imagen = await dibujarTarjeta({ equipo: nombreEquipo || 'MiClubPro', titulo: `Mi temporada ${anio}`, destacado: nombre, bajada: playerProfile.position || undefined, filas });
+      const imagen = await dibujarTarjeta({ equipo: nombreEquipo || 'MiClubPro', titulo: `Mi temporada ${anio}`, destacado: nombre, bajada: playerProfile.position || undefined, filas: filasTarjeta(resumen) });
       const r = await compartirImagen(imagen, `temporada-${anio}.png`, `Mi temporada ${anio} en ${nombreEquipo || 'MiClubPro'}`);
       if (r === 'descargada') aviso.ok('Imagen descargada: compártela en WhatsApp o Instagram.');
     } catch (e) {
@@ -114,6 +103,12 @@ export default function Temporada() {
             <li className="flex justify-between gap-3 p-4 text-sm"><span className="text-white/60">Socio en la cancha</span><span className="font-bold text-white text-right">{resumen.socio ? `${resumen.socio.nombre} (${plural(resumen.socio.veces, 'partido', 'partidos')})` : '—'}</span></li>
             <li className="flex justify-between gap-3 p-4 text-sm"><span className="text-white/60">Mes más futbolero</span><span className="font-bold text-white capitalize">{resumen.mesTop ?? '—'}</span></li>
           </ul>
+
+          {anio <= anioWrapped() && (
+            <Link to={`/wrapped?anio=${anio}`} className="w-full h-12 rounded-full font-bold flex items-center justify-center gap-2" style={{ background: '#ffd08b', color: '#3a2500' }}>
+              <Play size={18} fill="currentColor" /> Ver mi Wrapped {anio}
+            </Link>
+          )}
 
           <button type="button" onClick={compartir} disabled={compartiendo}
             className="w-full h-12 rounded-full font-bold cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60" style={{ background: '#44f3a9', color: '#003822' }}>
