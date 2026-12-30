@@ -141,7 +141,7 @@ export default function ConfirmarAsistencia() {
             {isLoggedIn ? (
               <div className="space-y-2">
                 <p className="text-white/50 text-xs">
-                  Redirigiendo al dashboard en {countdown}s...
+                  Te llevamos al inicio en {countdown}s...
                 </p>
                 <Link
                   to="/dashboard"
@@ -152,7 +152,7 @@ export default function ConfirmarAsistencia() {
                     border: isGoing ? 'none' : '1px solid rgba(248,113,113,0.2)',
                   }}
                 >
-                  Ir al Dashboard →
+                  Ir al inicio →
                 </Link>
               </div>
             ) : (

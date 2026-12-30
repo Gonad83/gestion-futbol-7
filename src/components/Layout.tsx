@@ -102,7 +102,7 @@ export default function Layout() {
   const isSuperAdmin = esSuperAdmin(user?.email);
 
   const navItems: NavItem[] = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+    { name: 'Inicio', path: '/dashboard', icon: LayoutDashboard },
     { name: 'Caja', path: '/finance', icon: Calculator },
     { name: 'Plantilla', path: '/players', icon: Users },
     { name: 'Calendario', path: '/calendar', icon: CalendarDays },

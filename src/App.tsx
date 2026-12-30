@@ -25,6 +25,7 @@ const AdminPlayers = lazy(() => import('./pages/AdminPlayers'));
 const MyProfile = lazy(() => import('./pages/MyProfile'));
 const Temporada = lazy(() => import('./pages/Temporada'));
 const Wrapped = lazy(() => import('./pages/Wrapped'));
+const WrappedEquipo = lazy(() => import('./pages/WrappedEquipo'));
 const Vote = lazy(() => import('./pages/Vote'));
 const PaymentSuccess = lazy(() => import('./pages/PaymentSuccess'));
 const RegisterCaptain = lazy(() => import('./pages/RegisterCaptain'));
@@ -117,6 +118,7 @@ function App() {
             <Route path="/teams" element={<Navigate to="/dashboard" replace />} />
             {/* A pantalla completa, sin el menú: se ve como una historia. */}
             <Route path="/wrapped" element={<Wrapped />} />
+            <Route path="/wrapped/equipo" element={<WrappedEquipo />} />
             <Route element={<Layout />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/players" element={<Players />} />

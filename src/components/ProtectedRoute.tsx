@@ -34,7 +34,7 @@ export function ProtectedRoute({ requireAdmin = false }: { requireAdmin?: boolea
   // quien abre la app instalada quiere entrar, no leer la publicidad.
   if (!user) {
     // Quien viene del correo del Wrapped vuelve a él después de entrar.
-    return <Navigate to="/login" replace state={pathname === '/wrapped' ? { desde: pathname + search } : undefined} />;
+    return <Navigate to="/login" replace state={pathname.startsWith('/wrapped') ? { desde: pathname + search } : undefined} />;
   }
 
   // Con sesión pero sin equipo (p. ej. recién entró con Google): primero crea o se une a uno.

@@ -1,56 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Pause, Play, RotateCcw, Share2, Volume2, VolumeX, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { RotateCcw, Share2 } from 'lucide-react';
 import { plural } from '../../lib/temporada';
 import { diaDe } from '../../lib/extras';
 import type { Wrapped } from '../../lib/wrapped';
-import duraciones from '../../lib/wrappedVoz.json';
-import { Sonido } from './sonido';
-import './wrapped.css';
-
-type Tono = 'noche' | 'verde' | 'azul' | 'oro';
-type Trazo = 'centro' | 'area' | 'corner';
-interface Lamina { id: string; tono: Tono; trazo: Trazo; contenido: ReactNode; voz?: keyof typeof duraciones; ovacion?: boolean; fondo?: string | null }
+import { Cuenta, Foto, Reproductor, type Lamina } from './Reproductor';
 
 const INICIALES = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-
-/** Líneas de cancha, el dibujo de fondo de todas las láminas. */
-function Cancha({ trazo }: { trazo: Trazo }) {
-  return (
-    <svg className="wr-cancha" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {trazo === 'centro' && <><path d="M0 400H400" /><circle cx="200" cy="400" r="150" /><circle cx="200" cy="400" r="4" /></>}
-      {trazo === 'area' && <><path d="M40 0V230H360V0M120 0V90H280V0" /><path d="M125 230A85 85 0 0 0 275 230" /></>}
-      {trazo === 'corner' && <><path d="M376 0V776H0" /><path d="M376 676A100 100 0 0 0 276 776" /></>}
-    </svg>
-  );
-}
-
-/** Foto redonda; sin foto (o si no carga), la inicial. */
-function Foto({ url, nombre, className = '' }: { url: string | null; nombre: string; className?: string }) {
-  const [falla, setFalla] = useState(false);
-  return (
-    <span className={`wr-foto ${className}`}>
-      {url && !falla ? <img src={url} alt="" onError={() => setFalla(true)} /> : <span aria-hidden="true">{nombre.charAt(0)}</span>}
-    </span>
-  );
-}
-
-/** Número grande que sube hasta su valor. Para lectores de pantalla va directo el final. */
-function Cuenta({ hasta, acento }: { hasta: number; acento?: boolean }) {
-  const [n, setN] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? hasta : 0));
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const inicio = performance.now();
-    let cuadro = 0;
-    const paso = (ahora: number) => {
-      const t = Math.min(1, (ahora - inicio) / 1300);
-      setN(Math.round(hasta * (1 - (1 - t) ** 3)));
-      if (t < 1) cuadro = requestAnimationFrame(paso);
-    };
-    cuadro = requestAnimationFrame(paso);
-    return () => cancelAnimationFrame(cuadro);
-  }, [hasta]);
-  return <p className="wr-numero" style={acento ? { color: 'var(--wr-acento)' } : undefined}><span aria-hidden="true">{n}</span><span className="sr-only">{hasta}</span></p>;
-}
 
 /** Tamaño de letra para que la palabra más larga quepa entera en un celular. */
 const letra = (texto: string, max: number) => `${Math.min(max, 30 / Math.max(...texto.split(' ').map((p) => p.length)))}rem`;
@@ -259,7 +214,7 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
   }
 
   if (w.cronica.momentos.length > 1) {
-    l.push({ id: 'momentos', tono: 'azul', trazo: 'area', contenido: (
+    l.push({ id: 'momentos', minimo: 12000, tono: 'azul', trazo: 'area', contenido: (
       <>
         <h2 className="wr-titulo">Fechas para guardar</h2>
         <ol className="mt-6 space-y-4">
@@ -276,7 +231,7 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
   }
 
   if (x.ficha.length > 1) {
-    l.push({ id: 'ficha', tono: 'noche', trazo: 'centro', contenido: (
+    l.push({ id: 'ficha', minimo: 12000, tono: 'noche', trazo: 'centro', contenido: (
       <>
         <h2 className="wr-titulo">Tu ficha del año</h2>
         <dl className="mt-6 space-y-3">
@@ -300,7 +255,7 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
   ) });
 
   if (r.jugados > 0 || x.torneo) {
-    l.push({ id: 'gracias', tono: w.foto ? 'noche' : 'oro', trazo: 'centro', voz: 'gracias', fondo: w.foto, contenido: (
+    l.push({ id: 'gracias', tono: w.foto ? 'noche' : 'oro', trazo: 'centro', voz: 'gracias', fondo: w.foto && <img src={w.foto} alt="" />, contenido: (
       <>
         <h2 className="wr-titulo" style={{ fontSize: letra(corto, 3.25) }}>Gracias, {corto}</h2>
         <p className="wr-texto mt-4">{(w.cronica.gracias || 'Gracias por estar cuando el equipo te necesitó.').replace(/^Gracias por/, 'Por')} {equipo} es mejor porque estás tú.</p>
@@ -339,13 +294,6 @@ interface Props {
 
 /** El Wrapped contado como una historia: avanza solo, se toca para adelantar o volver y se puede pausar. */
 export function Historia({ wrapped, nombre, corto, equipo, detenida, onCompartir, onCerrar, selector }: Props) {
-  const [i, setI] = useState(0);
-  const [pausa, setPausa] = useState(false);
-  const [presionado, setPresionado] = useState(false);
-  const [empezo, setEmpezo] = useState(false);
-  const [silencio, setSilencio] = useState(() => localStorage.getItem('wrapped-silencio') === '1');
-  const sonido = useRef<Sonido | null>(null);
-  const desde = useRef(0);
   const r = wrapped.resumen;
 
   const cifras = [
@@ -358,7 +306,8 @@ export function Historia({ wrapped, nombre, corto, equipo, detenida, onCompartir
     ...(r.mvps ? [{ valor: r.mvps, texto: r.mvps === 1 ? 'vez MVP' : 'veces MVP' }] : []),
   ];
 
-  const laminas: Lamina[] = [...armarLaminas(wrapped, nombre, corto, equipo), { id: 'final', tono: 'noche', trazo: 'centro', contenido: (
+  return (
+    <Reproductor laminas={armarLaminas(wrapped, nombre, corto, equipo)} etiqueta={`Wrapped ${r.anio} de ${nombre}`} partir="Vivir mi año" detenida={detenida} onCerrar={onCerrar} final={(verDeNuevo) => (
     <>
       <div className="flex items-center gap-4 pr-10">
         <Foto url={wrapped.foto} nombre={nombre} className="wr-foto-chica" />
@@ -380,106 +329,12 @@ export function Historia({ wrapped, nombre, corto, equipo, detenida, onCompartir
         <button type="button" onClick={onCompartir} className="w-full h-12 rounded-full font-bold flex items-center justify-center gap-2 cursor-pointer" style={{ background: '#44f3a9', color: '#003822' }}>
           <Share2 size={18} /> Compartir mi video
         </button>
-        <button type="button" onClick={() => { setI(0); setPausa(false); void sonido.current?.ponerMusica(); }} className="w-full h-12 rounded-full font-bold flex items-center justify-center gap-2 cursor-pointer" style={{ background: '#262a31' }}>
+        <button type="button" onClick={verDeNuevo} className="w-full h-12 rounded-full font-bold flex items-center justify-center gap-2 cursor-pointer" style={{ background: '#262a31' }}>
           <RotateCcw size={18} /> Ver de nuevo
         </button>
         {selector}
       </div>
     </>
-  ) }];
-
-  const ultima = laminas.length - 1;
-  const actual = laminas[Math.min(i, ultima)];
-  const voces = laminas.flatMap((l) => (l.voz ? [`voz-${l.voz}`] : [])).join(' ');
-
-  useEffect(() => {
-    const s = new Sonido();
-    s.preparar(['musica', 'ovacion', ...voces.split(' ')]);
-    sonido.current = s;
-    return () => s.cerrar();
-  }, [voces]);
-
-  // Cambiar de pestaña o bloquear el celular pone pausa: si no, la música seguiría sola.
-  useEffect(() => {
-    const oculta = () => { if (document.hidden) setPausa(true); };
-    document.addEventListener('visibilitychange', oculta);
-    return () => document.removeEventListener('visibilitychange', oculta);
-  }, []);
-
-  useEffect(() => { sonido.current?.pausar(pausa || presionado || detenida); }, [pausa, presionado, detenida]);
-  useEffect(() => {
-    sonido.current?.silenciar(silencio);
-    localStorage.setItem('wrapped-silencio', silencio ? '1' : '0');
-  }, [silencio]);
-  useEffect(() => {
-    if (empezo) void sonido.current?.lamina(actual.voz && `voz-${actual.voz}`, !!actual.ovacion);
-  }, [empezo, actual.id, actual.voz, actual.ovacion]);
-
-  // El sonido solo puede partir desde un toque, así que la portada espera al botón.
-  const empezar = () => { sonido.current?.empezar(silencio); setEmpezo(true); };
-  const ir = (paso: number) => {
-    if (!empezo) empezar();
-    else setI((n) => Math.max(0, Math.min(ultima, n + paso)));
-  };
-
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCerrar();
-      if (!empezo || e.target instanceof HTMLSelectElement) return;
-      if (e.key === 'ArrowRight') setI((n) => Math.min(ultima, n + 1));
-      if (e.key === 'ArrowLeft') setI((n) => Math.max(0, n - 1));
-    };
-    window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
-  }, [ultima, onCerrar, empezo]);
-
-  // Mantener apretado detiene la historia; al soltar después de un rato no se cambia de lámina.
-  const toque = (paso: number) => ({
-    onPointerDown: () => { desde.current = Date.now(); setPresionado(true); },
-    onPointerUp: () => setPresionado(false),
-    onPointerLeave: () => setPresionado(false),
-    onPointerCancel: () => setPresionado(false),
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-    onClick: (e: React.MouseEvent) => { if (e.detail === 0 || Date.now() - desde.current < 350) ir(paso); },
-  });
-
-  const dura = Math.max(actual.id === 'momentos' || actual.id === 'ficha' ? 12000 : 7000, (actual.voz ? duraciones[actual.voz] : 0) + (actual.ovacion ? 3000 : 2300));
-
-  return (
-    <div className="wr-fondo">
-      <main className={`wr-marco wr-${actual.tono} ${pausa || presionado || detenida ? 'wr-pausa' : ''}`} style={{ '--wr-dura': `${dura}ms` } as CSSProperties} aria-label={`Wrapped ${r.anio} de ${nombre}`}>
-        {actual.fondo ? <span className="wr-retrato"><img src={actual.fondo} alt="" /></span> : <Cancha trazo={actual.trazo} />}
-        {i > 0 && i < ultima && <button type="button" aria-label="Anterior" className="wr-toque left-0 w-1/3" {...toque(-1)} />}
-        {i < ultima && <button type="button" aria-label="Siguiente" className="wr-toque right-0 w-2/3" {...toque(1)} />}
-
-        <div className="wr-avance" aria-hidden="true">
-          {laminas.map((l, n) => (
-            <span key={l.id} className="wr-tramo">
-              {n < i || (n === i && i === ultima) ? <i /> : n === i && empezo ? <i className="corre" onAnimationEnd={() => ir(1)} /> : null}
-            </span>
-          ))}
-        </div>
-        <div className="absolute z-[3] right-2 flex" style={{ top: 'calc(env(safe-area-inset-top) + 22px)' }}>
-          <button type="button" onClick={() => setSilencio((v) => !v)} aria-label={silencio ? 'Activar sonido' : 'Silenciar'} className="w-11 h-11 flex items-center justify-center cursor-pointer">
-            {silencio ? <VolumeX size={22} /> : <Volume2 size={22} />}
-          </button>
-          {empezo && i < ultima && (
-            <button type="button" onClick={() => setPausa((p) => !p)} aria-label={pausa ? 'Continuar' : 'Pausar'} className="w-11 h-11 flex items-center justify-center cursor-pointer">
-              {pausa ? <Play size={20} fill="currentColor" /> : <Pause size={20} fill="currentColor" />}
-            </button>
-          )}
-          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="w-11 h-11 flex items-center justify-center cursor-pointer"><X size={24} /></button>
-        </div>
-
-        <section key={actual.id} className={`wr-lamina ${i === ultima ? 'wr-final' : ''} ${actual.fondo ? 'wr-abajo' : ''}`} aria-live="polite">{actual.contenido}
-          {/* Al empezar se esconde sin soltar su espacio, para que la portada no salte. */}
-          {i === 0 && (
-            <button type="button" onClick={empezar} style={{ visibility: empezo ? 'hidden' : 'visible' }} className="wr-partir mt-8 h-14 px-8 self-start rounded-full font-bold text-lg flex items-center gap-2.5 cursor-pointer">
-              <Play size={20} fill="currentColor" /> Vivir mi año
-            </button>
-          )}
-        </section>
-      </main>
-    </div>
+    )} />
   );
 }

@@ -26,6 +26,15 @@ const FRASES = {
   gracias: 'Gracias por cada pase, cada carrera y cada abrazo. Este equipo es mejor porque estás tú.',
   proximo: 'Lo mejor todavía no se juega. Nos vemos en la cancha. Vamos por más.',
   'sin-partidos': 'Tu lugar en el equipo sigue ahí. Te esperamos.',
+  // Wrapped del equipo
+  'equipo-portada': 'Este año no lo jugó una sola persona. Lo jugamos todos.',
+  'equipo-partidos': 'Semana a semana, alguien dijo: yo voy. Y así se hizo un equipo.',
+  'equipo-presentes': 'Hay gente que no falla nunca.',
+  'equipo-figura': 'Cuando el partido pidió una figura, alguien apareció.',
+  'equipo-torneo': 'Y llegó el torneo. Una sola camiseta, y todos adentro.',
+  'equipo-juntas': 'Porque el partido termina, pero el equipo no.',
+  'equipo-plantel': 'Un equipo no es una lista de nombres. Es toda esta gente.',
+  'equipo-gracias': 'Gracias a cada persona que se puso esta camiseta. Esto lo hicimos juntos.',
 };
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');

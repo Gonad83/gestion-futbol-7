@@ -9,6 +9,7 @@ import { TarjetaParticipaciones } from './dashboard/TarjetaParticipaciones';
 import { TarjetaGoleadores } from './dashboard/TarjetaGoleadores';
 import { AvisosCelular } from '../components/AvisosCelular';
 import { PedidosRefuerzo } from './profile/MiRefuerzo';
+import { TarjetaWrappedEquipo } from './dashboard/TarjetaWrappedEquipo';
 import { TarjetaWrapped } from './dashboard/TarjetaWrapped';
 import { ModalAsistencia } from './dashboard/ModalAsistencia';
 import { TarjetaTitular } from './dashboard/TarjetaTitular';
@@ -48,6 +49,7 @@ export default function Dashboard() {
       <SaludoInicio nombre={nombre} rol={rol} codigo={isAdmin ? d.teamSettings.join_code : null} portada={d.teamSettings.banner_url}
         onCambiarPortada={isAdmin ? d.cambiarPortada : undefined} />
 
+      {teamId && <TarjetaWrappedEquipo jugadores={d.stats.allPlayers} />}
       {(d.myPlayer || isAdmin) && <TarjetaWrapped />}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
