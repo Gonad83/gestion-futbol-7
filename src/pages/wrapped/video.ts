@@ -1,6 +1,6 @@
 /**
  * Crea en el propio celular el video del Wrapped: dibuja cada cuadro en un canvas, lo
- * comprime en H.264 y le suma el audio ya mezclado (public/audio/wrapped/video.m4a).
+ * comprime en H.264 y le suma el audio ya mezclado (public/audio/wrapped/video*.m4a).
  * El audio se copia tal cual, sin recomprimir: iPhone no sabía codificar AAC hasta hace poco.
  */
 import { leerFoto } from '../../lib/tarjetaImagen';
@@ -101,7 +101,7 @@ function dibujarEscena(ctx: Ctx, e: Escena, t: number, fotos: Fotos) {
 
   const bloques: { alto: number; dibujar: (y: number, t: number) => void }[] = [];
   if (e.fotos) {
-    const lado = e.fotoGrande ? 400 : e.fotos.length > 1 ? 250 : 260;
+    const lado = e.fotoGrande ? 400 : e.fotos.length > 2 ? 230 : e.fotos.length > 1 ? 250 : 260;
     bloques.push({ alto: lado + 48, dibujar: (y, tb) => {
       e.fotos!.forEach((f, i) => {
         const escala = 0.7 + 0.3 * suave((tb - i * 0.12) / 0.6);
@@ -113,6 +113,34 @@ function dibujarEscena(ctx: Ctx, e: Escena, t: number, fotos: Fotos) {
       });
     } });
   }
+  const plantel = () => {
+    const { lista, conNombre } = e.caras!;
+    const columnas = conNombre ? 4 : lista.length > 12 ? 5 : 4;
+    const ancho = UTIL / columnas;
+    const lado = conNombre ? 116 : ancho - 12;
+    const alto = lado + (conNombre ? 46 : 12);
+    bloques.push({ alto: Math.ceil(lista.length / columnas) * alto + 24, dibujar: (y, tb) => {
+      lista.forEach((f, i) => {
+        const s = suave((tb - i * 0.05) / 0.4);
+        if (s <= 0) return;
+        const x = MARGEN + (i % columnas) * ancho + (conNombre ? (ancho - lado) / 2 : 0);
+        const cy = y + Math.floor(i / columnas) * alto;
+        const centro = x + lado / 2;
+        ctx.save();
+        ctx.translate(centro, cy + lado / 2); ctx.scale(s, s); ctx.translate(-centro, -(cy + lado / 2));
+        foto(ctx, f.url ? fotos.get(f.url) : null, f.nombre, x, cy, lado, { fondo: color.fondo, tinta: color.acento });
+        if (conNombre) {
+          ctx.fillStyle = color.tinta;
+          ctx.font = manrope(24);
+          ctx.textAlign = 'center';
+          ctx.fillText(f.nombre, centro, cy + lado + 28, ancho - 8);
+          ctx.textAlign = 'left';
+        }
+        ctx.restore();
+      });
+    } });
+  };
+  if (e.caras && !e.caras.conNombre) plantel();
   if (e.numero !== undefined) {
     const n = e.numero;
     bloques.push({ alto: 270, dibujar: (y, tb) => {
@@ -134,6 +162,7 @@ function dibujarEscena(ctx: Ctx, e: Escena, t: number, fotos: Fotos) {
       lineas.forEach((l, i) => ctx.fillText(l, MARGEN - 2, y + px * 0.84 + i * paso));
     } });
   }
+  if (e.caras?.conNombre) plantel();
   if (e.puntos) {
     const puntos = e.puntos;
     const columnas = puntos <= 35 ? 7 : puntos <= 70 ? 10 : 13;
@@ -227,7 +256,7 @@ export function dibujarCuadro(ctx: Ctx, escenas: Escena[], t: number, fotos: Fot
 }
 
 export async function prepararFotos(escenas: Escena[]): Promise<Fotos> {
-  const urls = [...new Set(escenas.flatMap((e) => e.fotos ?? []).flatMap((f) => (f.url ? [f.url] : [])))];
+  const urls = [...new Set(escenas.flatMap((e) => [...(e.fotos ?? []), ...(e.caras?.lista ?? [])]).flatMap((f) => (f.url ? [f.url] : [])))];
   return new Map(await Promise.all(urls.map(async (u) => [u, await leerFoto(u)] as const)));
 }
 
@@ -238,11 +267,11 @@ export async function puedeCrearVideo(): Promise<boolean> {
   return canEncodeVideo('avc', FORMATO).catch(() => false);
 }
 
-export async function crearVideo(escenas: Escena[], avance: (fraccion: number) => void, senal: AbortSignal): Promise<Blob> {
+export async function crearVideo(escenas: Escena[], audioDe: 'video' | 'video-equipo', avance: (fraccion: number) => void, senal: AbortSignal): Promise<Blob> {
   const [mb, fotos, audio] = await Promise.all([
     import('mediabunny'),
     prepararFotos(escenas),
-    fetch('/audio/wrapped/video.m4a', { signal: senal }).then((r) => { if (!r.ok) throw new Error('No se pudo cargar la música.'); return r.arrayBuffer(); }),
+    fetch(`/audio/wrapped/${audioDe}.m4a`, { signal: senal }).then((r) => { if (!r.ok) throw new Error('No se pudo cargar la música.'); return r.arrayBuffer(); }),
     // Las fuentes vienen de Google Fonts; sin esto el canvas usaría otra.
     Promise.all([document.fonts?.load(lexend(80)), document.fonts?.load(manrope(38))]).catch(() => {}),
   ]);

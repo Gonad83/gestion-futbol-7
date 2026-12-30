@@ -16,6 +16,7 @@ export interface Escena {
   segundos: number;
   fotos?: { url: string | null; nombre: string }[];
   fotoGrande?: boolean;
+  caras?: { lista: { url: string | null; nombre: string }[]; conNombre: boolean }; // todo el plantel, en cuadrícula
   numero?: number;
   antes?: string;       // línea chica sobre el título
   titulo: string;

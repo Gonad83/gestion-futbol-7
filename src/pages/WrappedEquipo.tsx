@@ -7,6 +7,8 @@ import { aviso } from '../lib/avisos';
 import { compartirImagen, dibujarTarjeta } from '../lib/tarjetaImagen';
 import { anioWrapped } from '../lib/wrapped';
 import { armarWrappedEquipo, filasEquipo, type WrappedEquipo as Datos } from '../lib/wrappedEquipo';
+import { CrearVideo } from './wrapped/CrearVideo';
+import { escenasEquipo } from './wrapped/escenasEquipo';
 import { HistoriaEquipo } from './wrapped/HistoriaEquipo';
 
 /** Wrapped de todo el equipo (/wrapped/equipo, con ?anio= opcional). Lo ve cualquiera del plantel. */
@@ -45,6 +47,8 @@ export default function WrappedEquipo() {
     return () => { vivo = false; };
   }, [teamId, anio, intento]);
 
+  const [conVideo, setConVideo] = useState(false);
+  const cerrarVideo = useCallback(() => setConVideo(false), []);
   const cerrar = useCallback(() => navigate('/dashboard'), [navigate]);
 
   const compartir = async () => {
@@ -61,7 +65,14 @@ export default function WrappedEquipo() {
     }
   };
 
-  if (wrapped) return <HistoriaEquipo wrapped={wrapped} equipo={equipo} compartiendo={compartiendo} conPersonal={!!playerProfile} onCompartir={compartir} onCerrar={cerrar} />;
+  if (wrapped) {
+    return (
+      <>
+        <HistoriaEquipo wrapped={wrapped} equipo={equipo} compartiendo={compartiendo} conPersonal={!!playerProfile} detenida={conVideo} onVideo={() => setConVideo(true)} onCompartir={compartir} onCerrar={cerrar} />
+        {conVideo && <CrearVideo escenas={() => escenasEquipo(wrapped, equipo)} audio="video-equipo" archivo={`wrapped-equipo-${anio}.mp4`} cerrar={cerrarVideo} compartirImagen={compartir} />}
+      </>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-dark-bg flex flex-col items-center justify-center gap-5 px-6 text-center">
