@@ -40,7 +40,7 @@ function podio(valor: number, todos: number[]): number | null {
   return puesto <= 3 ? puesto : null;
 }
 
-function elegirSello(r: ResumenTemporada, puestoGoles: number | null, puestoAsistencias: number | null, puestoMvp: number | null): Wrapped['sello'] {
+function elegirSello(r: ResumenTemporada, puestoGoles: number | null, puestoAsistencias: number | null, puestoMvp: number | null, votos: number): Wrapped['sello'] {
   const conResultado = r.ganados + r.empatados + r.perdidos;
   if (r.jugados === 0) return { nombre: 'Fichaje pendiente', texto: 'Tu camiseta sigue colgada en el camarín, lista para cuando vuelvas.' };
   if (puestoMvp === 1 && r.mvps >= 2) return { nombre: 'Alma de figura', texto: 'Cuando el partido pedía a alguien, apareciste tú. Y tus compañeros lo votaron.' };
@@ -48,7 +48,10 @@ function elegirSello(r: ResumenTemporada, puestoGoles: number | null, puestoAsis
   if (puestoAsistencias === 1 && r.asistencias >= 3) return { nombre: 'Visión de juego', texto: 'Ves el pase antes que el resto. Muchos goles del año empezaron en tus pies.' };
   if (r.asistenciaPct >= 85 && r.jugados >= 5) return { nombre: 'Presencia infaltable', texto: 'Con frío, con lluvia o con sueño: si había partido, estabas.' };
   if (conResultado >= 5 && r.ganados / conResultado >= 0.6) return { nombre: 'Amuleto del equipo', texto: 'Tenerte en la cancha se nota: tu equipo gana mucho más de lo que pierde.' };
+  if (votos >= 2) return { nombre: 'Elección del camarín', texto: 'Tus compañeros te dieron su voto más de una vez. Ese respeto se gana en la cancha.' };
   if (r.asistenciaPct >= 50) return { nombre: 'Motor constante', texto: 'Los equipos se sostienen con gente que vuelve semana a semana. Como tú.' };
+  if (r.mejorRacha >= 5) return { nombre: 'Racha encendida', texto: `Jugaste ${r.mejorRacha} partidos seguidos. Cuando agarras ritmo, no te para nadie.` };
+  if (r.jugados >= 10) return { nombre: 'Corazón de equipo', texto: `${r.jugados} veces dejaste todo de lado para jugar con los tuyos. Eso es querer la camiseta.` };
   return { nombre: 'Carta bajo la manga', texto: 'Cada vez que llegaste, sumaste. El equipo te quiere ver más seguido.' };
 }
 
@@ -90,7 +93,7 @@ export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number,
     companeros: companerosDelAnio(d, jugador, anio),
     foto: jugador.photo_url || null,
     fotoSocio: d.jugadores.find((j) => j.id === resumen.socio?.id)?.photo_url || null,
-    sello: elegirSello(resumen, puestoGoles, puestoAsistencias, podio(resumen.mvps, equipo.map((e) => e.mvps))),
+    sello: elegirSello(resumen, puestoGoles, puestoAsistencias, podio(resumen.mvps, equipo.map((e) => e.mvps)), recibidos.length),
     metas: elegirMetas(resumen, d, jugador),
     mensaje: elegirMensaje(resumen),
   };

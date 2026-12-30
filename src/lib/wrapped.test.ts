@@ -59,6 +59,7 @@ describe('armarWrapped', () => {
     const voto = (m: string, j: string | null) => ({ match_id: m, voted_player_id: j });
     const w = armarWrapped(d, d.jugadores[0], 2026, [voto('m1', 'j1'), voto('m1', 'j1'), voto('m2', 'j1'), voto('m2', 'j2'), voto('m3', null), voto('otro', 'j1')]);
     expect(w.votos).toEqual({ total: 3, partidos: 2 });
+    expect(['Presencia infaltable', 'Amuleto del equipo', 'Elección del camarín']).toContain(w.sello.nombre);
   });
 
   it('elige el mejor partido con el marcador visto desde su equipo', () => {
