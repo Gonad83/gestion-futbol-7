@@ -80,7 +80,7 @@ describe('resumenTemporada', () => {
     });
     expect(resumenTemporada(d, d.jugadores[0], 2026)).toEqual({
       anio: 2026, partidosEquipo: 5, jugados: 4, asistenciaPct: 80, goles: 3, asistencias: 1, mvps: 1,
-      ganados: 2, empatados: 1, perdidos: 1, mejorRacha: 2, mesTop: 'enero', socio: { nombre: 'Bet', veces: 4 },
+      ganados: 2, empatados: 1, perdidos: 1, mejorRacha: 2, mesTop: 'enero', socio: { id: 'j2', nombre: 'Bet', veces: 4 },
     });
   });
 

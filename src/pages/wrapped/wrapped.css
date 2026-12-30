@@ -24,24 +24,40 @@
 .wr-titulo { font-family: Lexend, sans-serif; font-weight: 900; font-size: 2.5rem; line-height: 1.05; letter-spacing: -.03em; text-wrap: balance; overflow-wrap: anywhere; }
 .wr-texto { font-size: 1.125rem; line-height: 1.45; font-weight: 600; text-wrap: pretty; }
 
+.wr-foto { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 112px; height: 112px; border-radius: 50%; overflow: hidden; border: 4px solid var(--wr-tinta); background: var(--wr-tinta); color: var(--wr-fondo); font: 900 3rem Lexend, sans-serif; }
+.wr-foto img { width: 100%; height: 100%; object-fit: cover; }
+.wr-foto-grande { width: 208px; height: 208px; border-width: 6px; font-size: 6rem; }
+.wr-foto-chica { width: 84px; height: 84px; font-size: 2.25rem; border-color: var(--wr-acento); }
+
+/* Lámina de gracias: la foto llena la pantalla y se acerca lento. */
+.wr-retrato, .wr-retrato::after { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.wr-retrato img { width: 100%; height: 100%; object-fit: cover; animation: wr-acerca 12s ease-out both; }
+.wr-retrato::after { content: ''; background: linear-gradient(180deg, rgba(16,20,26,.6) 0, rgba(16,20,26,.05) 25%, rgba(16,20,26,.3) 50%, #10141a 88%); }
+.wr-pausa .wr-retrato img { animation-play-state: paused; }
+.wr-abajo { justify-content: flex-end; padding-bottom: calc(env(safe-area-inset-bottom) + 56px); }
+
+.wr-partir { background: var(--wr-tinta); color: var(--wr-fondo); }
+
 .wr-avance { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 12px); left: 14px; right: 14px; display: flex; gap: 4px; }
 .wr-tramo { flex: 1; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--wr-tinta) 25%, transparent); }
 .wr-tramo > i { display: block; height: 100%; background: var(--wr-tinta); transform-origin: left; }
-.wr-tramo > .corre { animation: wr-corre 7s linear both; }
+.wr-tramo > .corre { animation: wr-corre var(--wr-dura, 7s) linear both; }
 .wr-pausa .corre { animation-play-state: paused; }
 .wr-toque { position: absolute; top: 0; bottom: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
 .wr-toque:focus-visible { outline: 3px solid var(--wr-tinta); outline-offset: -6px; }
 
 @media (max-height: 600px) {
+  .wr-foto-grande { width: 140px; height: 140px; font-size: 4rem; }
   .wr-numero { font-size: 6rem !important; }
   .wr-titulo { font-size: 2rem !important; }
   .wr-texto { font-size: 1rem; }
   .wr-lamina { padding-top: 76px; padding-bottom: 20px; }
 }
 
+@keyframes wr-acerca { from { transform: scale(1); } to { transform: scale(1.12); } }
 @keyframes wr-corre { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes wr-entra { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .wr-lamina > *, .wr-tramo > .corre { animation: none; }
+  .wr-lamina > *, .wr-tramo > .corre, .wr-retrato img { animation: none; }
   .wr-marco { transition: none; }
 }

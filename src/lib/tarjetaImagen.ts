@@ -9,6 +9,7 @@ export interface Tarjeta {
   titulo: string;          // "Resultado", "Mi temporada 2026"
   destacado: string;       // el dato grande: "3 – 2", el nombre del jugador
   bajada?: string;         // debajo del destacado
+  foto?: string | null;    // foto redonda del jugador; si no se puede leer, se omite
   filas: { etiqueta: string; valor: string }[];
 }
 
@@ -30,6 +31,16 @@ function ajustar(ctx: CanvasRenderingContext2D, texto: string, peso: number, tam
   while (t > minimo && ctx.measureText(texto).width > max) {
     t -= 4;
     ctx.font = `${peso} ${t}px Lexend, sans-serif`;
+  }
+}
+
+async function leerFoto(url?: string | null): Promise<ImageBitmap | null> {
+  if (!url) return null;
+  try {
+    const r = await fetch(url, { cache: 'no-cache' });
+    return r.ok ? await createImageBitmap(await r.blob()) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -69,21 +80,40 @@ export async function dibujarTarjeta(t: Tarjeta): Promise<Blob> {
   ctx.font = '700 44px Lexend, sans-serif';
   ctx.fillText(recortar(ctx, t.titulo, util), ANCHO / 2, 220);
 
-  ctx.fillStyle = '#ffffff';
-  ajustar(ctx, t.destacado, 900, 150, 60, util);
-  ctx.fillText(t.destacado, ANCHO / 2, 410);
+  const foto = await leerFoto(t.foto);
+  const radio = 135;
+  if (foto) {
+    const cy = 260 + radio;
+    const lado = Math.min(foto.width, foto.height);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(ANCHO / 2, cy, radio, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(foto, (foto.width - lado) / 2, (foto.height - lado) / 2, lado, lado, ANCHO / 2 - radio, cy - radio, radio * 2, radio * 2);
+    ctx.restore();
+    ctx.strokeStyle = VERDE;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(ANCHO / 2, cy, radio + 4, 0, Math.PI * 2);
+    ctx.stroke();
+    foto.close();
+  }
 
-  let y = 410;
+  let y = foto ? 650 : 410;
+  ctx.fillStyle = '#ffffff';
+  ajustar(ctx, t.destacado, 900, foto ? 100 : 150, 60, util);
+  ctx.fillText(t.destacado, ANCHO / 2, y);
+
   if (t.bajada) {
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.font = '600 36px Manrope, sans-serif';
-    ctx.fillText(recortar(ctx, t.bajada, util), ANCHO / 2, 480);
-    y = 480;
+    y += foto ? 58 : 70;
+    ctx.fillText(recortar(ctx, t.bajada, util), ANCHO / 2, y);
   }
 
   // Filas: etiqueta a la izquierda, valor a la derecha, en una caja.
-  const filas = t.filas.slice(0, 8);
-  const inicio = Math.max(y + 70, 560);
+  const filas = t.filas.slice(0, foto ? 6 : 8);
+  const inicio = Math.max(y + (foto ? 55 : 70), 560);
   // Las filas se achican para que la caja termine antes del pie.
   const alto = Math.min(96, Math.floor((ALTO - 170 - inicio - 40) / Math.max(1, filas.length)));
   ctx.fillStyle = '#181c22';

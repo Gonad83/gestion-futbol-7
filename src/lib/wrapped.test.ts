@@ -53,4 +53,24 @@ describe('armarWrapped', () => {
     expect(w).toMatchObject({ puestoJugados: null, sello: { nombre: 'Fichaje pendiente' } });
     expect(w.metas).toHaveLength(3);
   });
+
+  it('suma los votos recibidos en el año, sin contar los de otros ni de otros partidos', () => {
+    const d = datos();
+    const voto = (m: string, j: string | null) => ({ match_id: m, voted_player_id: j });
+    const w = armarWrapped(d, d.jugadores[0], 2026, [voto('m1', 'j1'), voto('m1', 'j1'), voto('m2', 'j1'), voto('m2', 'j2'), voto('m3', null), voto('otro', 'j1')]);
+    expect(w.votos).toEqual({ total: 3, partidos: 2 });
+  });
+
+  it('elige el mejor partido con el marcador visto desde su equipo', () => {
+    const st = (m: string, goles: number, asistencias: number) => ({ match_id: m, player_id: 'j1', equipo: 'B', goles, asistencias });
+    const d = datos({ stats: [st('m1', 1, 0), st('m2', 2, 1), st('m4', 0, 3)] });
+    expect(armarWrapped(d, d.jugadores[0], 2026).mejor).toMatchObject({ goles: 2, asistencias: 1, marcador: { propios: 1, rivales: 3 } });
+    const poco = datos({ stats: [st('m1', 1, 0)] });
+    expect(armarWrapped(poco, poco.jugadores[0], 2026).mejor).toBeNull();
+  });
+
+  it('cuenta compañeros distintos solo de su lado', () => {
+    const d = datos({ armados: [{ match_id: 'm1', a: ['j1', 'j2'], b: ['j3'] }, { match_id: 'm2', a: ['j2'], b: ['j1', 'invitado'] }] });
+    expect(armarWrapped(d, d.jugadores[0], 2026).companeros).toBe(1);
+  });
 });

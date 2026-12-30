@@ -3,7 +3,9 @@
  * cada jugador. Regla de tono: se destaca lo que hizo, nunca lo que le faltó;
  * lo que está en cero no aparece, y todo termina mirando al próximo año.
  */
-import { partidosDelAnio, resumenTemporada, type DatosTemporada, type JugadorT, type ResumenTemporada } from './temporada';
+import { companerosDelAnio, mejorPartido, partidosDelAnio, resumenTemporada, type DatosTemporada, type JugadorT, type MejorPartido, type ResumenTemporada } from './temporada';
+
+export interface VotoT { match_id: string; voted_player_id: string | null }
 
 export interface Wrapped {
   resumen: ResumenTemporada;
@@ -12,6 +14,11 @@ export interface Wrapped {
   puestoGoles: number | null;       // 1, 2 o 3 en el equipo; si no, null
   puestoAsistencias: number | null;
   puestoJugados: number | null;
+  votos: { total: number; partidos: number }; // votos MVP recibidos, y en cuántos partidos
+  mejor: MejorPartido | null;
+  companeros: number;               // compañeros distintos con los que jugó
+  foto: string | null;
+  fotoSocio: string | null;
   sello: { nombre: string; texto: string };
   metas: string[];                  // para el año siguiente
   mensaje: string;
@@ -65,17 +72,24 @@ function elegirMensaje(r: ResumenTemporada): string {
   return 'Lo mejor de tu fútbol todavía no se juega. Nos vemos en la cancha.';
 }
 
-export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number): Wrapped {
+export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number, votos: VotoT[] = []): Wrapped {
   const resumen = resumenTemporada(d, jugador, anio);
   const partidos = partidosDelAnio(d, jugador, anio);
   const porMes = new Array(12).fill(0) as number[];
   for (const p of partidos) if (p.jugo) porMes[p.mes]++;
+  const delAnio = new Set(partidos.map((p) => p.id));
+  const recibidos = votos.filter((v) => v.voted_player_id === jugador.id && delAnio.has(v.match_id));
   const equipo = d.jugadores.map((j) => resumenTemporada(d, j, anio));
   const puestoGoles = podio(resumen.goles, equipo.map((e) => e.goles));
   const puestoAsistencias = podio(resumen.asistencias, equipo.map((e) => e.asistencias));
   return {
     resumen, partidos, porMes, puestoGoles, puestoAsistencias,
     puestoJugados: podio(resumen.jugados, equipo.map((e) => e.jugados)),
+    votos: { total: recibidos.length, partidos: new Set(recibidos.map((v) => v.match_id)).size },
+    mejor: mejorPartido(d, jugador, anio),
+    companeros: companerosDelAnio(d, jugador, anio),
+    foto: jugador.photo_url || null,
+    fotoSocio: d.jugadores.find((j) => j.id === resumen.socio?.id)?.photo_url || null,
     sello: elegirSello(resumen, puestoGoles, puestoAsistencias, podio(resumen.mvps, equipo.map((e) => e.mvps))),
     metas: elegirMetas(resumen, d, jugador),
     mensaje: elegirMensaje(resumen),

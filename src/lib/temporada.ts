@@ -13,7 +13,7 @@ export interface AsistenciaT { match_id: string; player_id: string; status: stri
 export interface ArmadoT { match_id: string; a: string[]; b: string[] }
 export interface StatT { match_id: string; player_id: string; equipo: string | null; goles: number; asistencias: number }
 export interface MvpT { match_id: string; player_id: string }
-export interface JugadorT { id: string; name: string; nickname?: string | null; rating?: number | null; created_at?: string | null; status?: string | null; position?: string | null }
+export interface JugadorT { id: string; name: string; nickname?: string | null; rating?: number | null; created_at?: string | null; status?: string | null; position?: string | null; photo_url?: string | null }
 
 /** Partidos deportivos ya jugados, en cualquier orden; el resto también en bruto. */
 export interface DatosTemporada {
@@ -166,7 +166,7 @@ export interface ResumenTemporada {
   perdidos: number;
   mejorRacha: number;         // partidos seguidos jugados
   mesTop: string | null;      // mes con más partidos jugados
-  socio: { nombre: string; veces: number } | null; // con quién más compartió equipo
+  socio: { id: string; nombre: string; veces: number } | null; // con quién más compartió equipo
 }
 
 const jugo = (a: AsistenciaT | undefined, enPlanilla: boolean) => enPlanilla || a?.status === 'Voy';
@@ -212,7 +212,7 @@ export function resumenTemporada(d: DatosTemporada, jugador: JugadorT, anio: num
   for (const [id, veces] of juntos) {
     const nombre = nombres.get(id);
     if (!nombre) continue; // invitados u otros sin ficha
-    if (!socio || veces > socio.veces || (veces === socio.veces && nombre.localeCompare(socio.nombre, 'es') < 0)) socio = { nombre, veces };
+    if (!socio || veces > socio.veces || (veces === socio.veces && nombre.localeCompare(socio.nombre, 'es') < 0)) socio = { id, nombre, veces };
   }
 
   return {
@@ -235,6 +235,51 @@ export function partidosDelAnio(d: DatosTemporada, jugador: JugadorT, anio: numb
       const clave = `${p.id}|${jugador.id}`;
       return { id: p.id, mes: new Date(p.date).getMonth(), jugo: jugo(asistencia.get(clave), stat.has(clave)) };
     });
+}
+
+export interface MejorPartido {
+  fecha: string;
+  goles: number;
+  asistencias: number;
+  mvp: boolean;
+  /** Marcador visto desde su equipo; null si no se sabe en qué lado jugó. */
+  marcador: { propios: number; rivales: number } | null;
+}
+
+/** El partido del año en que más aportó: goles (valen doble) más asistencias, y el MVP desempata. Con menos de 2 aportes no hay. */
+export function mejorPartido(d: DatosTemporada, jugador: JugadorT, anio: number): MejorPartido | null {
+  const { lado, stat } = indices(d);
+  const mvps = new Set(d.mvps.filter((m) => m.player_id === jugador.id).map((m) => m.match_id));
+  let mejor: MejorPartido | null = null;
+  let puntos = 0;
+  for (const p of partidosDesdeAlta(d, jugador)) {
+    const clave = `${p.id}|${jugador.id}`;
+    const s = stat.get(clave);
+    if (!s || new Date(p.date).getFullYear() !== anio || s.goles + s.asistencias < 2) continue;
+    const suyo = s.goles * 2 + s.asistencias + (mvps.has(p.id) ? 0.5 : 0);
+    if (suyo <= puntos) continue;
+    puntos = suyo;
+    const l = lado.get(clave);
+    mejor = {
+      fecha: p.date, goles: s.goles, asistencias: s.asistencias, mvp: mvps.has(p.id),
+      marcador: l && p.goles_a !== null && p.goles_b !== null
+        ? { propios: l === 'A' ? p.goles_a : p.goles_b, rivales: l === 'A' ? p.goles_b : p.goles_a } : null,
+    };
+  }
+  return mejor;
+}
+
+/** Con cuántos compañeros distintos compartió equipo en el año. */
+export function companerosDelAnio(d: DatosTemporada, jugador: JugadorT, anio: number): number {
+  const jugados = new Set(partidosDelAnio(d, jugador, anio).filter((p) => p.jugo).map((p) => p.id));
+  const conFicha = new Set(d.jugadores.map((j) => j.id));
+  const vistos = new Set<string>();
+  for (const e of d.armados) {
+    if (!jugados.has(e.match_id)) continue;
+    const propio = [e.a, e.b].find((l) => l.includes(jugador.id));
+    propio?.forEach((id) => { if (id !== jugador.id && conFicha.has(id)) vistos.add(id); });
+  }
+  return vistos.size;
 }
 
 export const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;

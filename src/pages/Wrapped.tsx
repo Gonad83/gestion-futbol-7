@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabase';
-import { cargarTemporada } from '../lib/api/temporada';
+import { cargarTemporada, cargarVotos } from '../lib/api/temporada';
 import { filasTarjeta, type DatosTemporada } from '../lib/temporada';
-import { anioWrapped, armarWrapped } from '../lib/wrapped';
+import { anioWrapped, armarWrapped, type VotoT } from '../lib/wrapped';
 import { compartirImagen, dibujarTarjeta } from '../lib/tarjetaImagen';
 import { aviso } from '../lib/avisos';
 import { Historia } from './wrapped/Historia';
@@ -22,6 +22,7 @@ export default function Wrapped() {
   const anio = Number.isInteger(pedido) && pedido >= 2020 && pedido <= tope ? pedido : tope;
 
   const [datos, setDatos] = useState<DatosTemporada | null>(null);
+  const [votos, setVotos] = useState<VotoT[]>([]);
   const [equipo, setEquipo] = useState('');
   const [error, setError] = useState(false);
   const [intento, setIntento] = useState(0);
@@ -35,8 +36,11 @@ export default function Wrapped() {
       cargarTemporada(teamId, new Date(anio, 0, 1).toISOString()),
       supabase.from('team_settings').select('team_name').eq('id', teamId).maybeSingle(),
     ])
-      .then(([d, e]) => {
+      // Si los votos no cargan, el resto del Wrapped se muestra igual.
+      .then(async ([d, e]) => [d, e, await cargarVotos(d.partidos.map((p) => p.id)).catch(() => [])] as const)
+      .then(([d, e, v]) => {
         if (!vivo) return;
+        setVotos(v);
         setDatos(d);
         setEquipo(e.data?.team_name || 'MiClubPro');
       })
@@ -46,15 +50,18 @@ export default function Wrapped() {
 
   const id = (isAdmin && elegido) || playerProfile?.id || '';
   const jugador = datos?.jugadores.find((j) => j.id === id);
-  const wrapped = useMemo(() => (datos && jugador ? armarWrapped(datos, jugador, anio) : null), [datos, jugador, anio]);
+  const wrapped = useMemo(() => (datos && jugador ? armarWrapped(datos, jugador, anio, votos) : null), [datos, jugador, anio, votos]);
   const nombre = jugador ? jugador.nickname || jugador.name : '';
+  const corto = jugador ? jugador.nickname || jugador.name.split(' ')[0] : '';
   const cerrar = useCallback(() => navigate('/dashboard'), [navigate]);
 
   const compartir = async () => {
     if (!wrapped) return;
     setCompartiendo(true);
     try {
-      const imagen = await dibujarTarjeta({ equipo, titulo: `Wrapped ${anio}`, destacado: nombre, bajada: wrapped.sello.nombre, filas: filasTarjeta(wrapped.resumen) });
+      const filas = filasTarjeta(wrapped.resumen);
+      if (wrapped.votos.total) filas.splice(2, 0, { etiqueta: 'Votos de mis compañeros', valor: String(wrapped.votos.total) });
+      const imagen = await dibujarTarjeta({ equipo, titulo: `Wrapped ${anio}`, destacado: nombre, bajada: wrapped.sello.nombre, foto: wrapped.foto, filas });
       const r = await compartirImagen(imagen, `wrapped-${anio}.png`, `${nombre}: Wrapped ${anio} en ${equipo}. ¡El ${anio + 1} va a ser mejor!`);
       if (r === 'descargada') aviso.ok('Imagen descargada: compártela en WhatsApp o Instagram.');
     } catch (e) {
@@ -76,7 +83,7 @@ export default function Wrapped() {
 
   if (wrapped) {
     // Con otra key la historia parte de nuevo al cambiar de jugador.
-    return <Historia key={`${id}-${anio}`} wrapped={wrapped} nombre={nombre} equipo={equipo} compartiendo={compartiendo} onCompartir={compartir} onCerrar={cerrar} selector={selector} />;
+    return <Historia key={`${id}-${anio}`} wrapped={wrapped} nombre={nombre} corto={corto} equipo={equipo} compartiendo={compartiendo} onCompartir={compartir} onCerrar={cerrar} selector={selector} />;
   }
 
   return (
