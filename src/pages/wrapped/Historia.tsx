@@ -329,7 +329,8 @@ interface Props {
   /** Apodo o nombre de pila: para hablarle de cerca. */
   corto: string;
   equipo: string;
-  compartiendo: boolean;
+  /** Hay algo encima (el video): la música y el avance esperan. */
+  detenida: boolean;
   onCompartir: () => void;
   onCerrar: () => void;
   /** Para el capitán: elegir de quién ver el Wrapped. */
@@ -337,7 +338,7 @@ interface Props {
 }
 
 /** El Wrapped contado como una historia: avanza solo, se toca para adelantar o volver y se puede pausar. */
-export function Historia({ wrapped, nombre, corto, equipo, compartiendo, onCompartir, onCerrar, selector }: Props) {
+export function Historia({ wrapped, nombre, corto, equipo, detenida, onCompartir, onCerrar, selector }: Props) {
   const [i, setI] = useState(0);
   const [pausa, setPausa] = useState(false);
   const [presionado, setPresionado] = useState(false);
@@ -376,8 +377,8 @@ export function Historia({ wrapped, nombre, corto, equipo, compartiendo, onCompa
         ))}
       </dl>
       <div className="mt-8 space-y-3">
-        <button type="button" onClick={onCompartir} disabled={compartiendo} className="w-full h-12 rounded-full font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60" style={{ background: '#44f3a9', color: '#003822' }}>
-          <Share2 size={18} /> {compartiendo ? 'Creando imagen…' : 'Compartir Wrapped'}
+        <button type="button" onClick={onCompartir} className="w-full h-12 rounded-full font-bold flex items-center justify-center gap-2 cursor-pointer" style={{ background: '#44f3a9', color: '#003822' }}>
+          <Share2 size={18} /> Compartir mi video
         </button>
         <button type="button" onClick={() => { setI(0); setPausa(false); void sonido.current?.ponerMusica(); }} className="w-full h-12 rounded-full font-bold flex items-center justify-center gap-2 cursor-pointer" style={{ background: '#262a31' }}>
           <RotateCcw size={18} /> Ver de nuevo
@@ -405,7 +406,7 @@ export function Historia({ wrapped, nombre, corto, equipo, compartiendo, onCompa
     return () => document.removeEventListener('visibilitychange', oculta);
   }, []);
 
-  useEffect(() => { sonido.current?.pausar(pausa || presionado); }, [pausa, presionado]);
+  useEffect(() => { sonido.current?.pausar(pausa || presionado || detenida); }, [pausa, presionado, detenida]);
   useEffect(() => {
     sonido.current?.silenciar(silencio);
     localStorage.setItem('wrapped-silencio', silencio ? '1' : '0');
@@ -446,7 +447,7 @@ export function Historia({ wrapped, nombre, corto, equipo, compartiendo, onCompa
 
   return (
     <div className="wr-fondo">
-      <main className={`wr-marco wr-${actual.tono} ${pausa || presionado ? 'wr-pausa' : ''}`} style={{ '--wr-dura': `${dura}ms` } as CSSProperties} aria-label={`Wrapped ${r.anio} de ${nombre}`}>
+      <main className={`wr-marco wr-${actual.tono} ${pausa || presionado || detenida ? 'wr-pausa' : ''}`} style={{ '--wr-dura': `${dura}ms` } as CSSProperties} aria-label={`Wrapped ${r.anio} de ${nombre}`}>
         {actual.fondo ? <span className="wr-retrato"><img src={actual.fondo} alt="" /></span> : <Cancha trazo={actual.trazo} />}
         {i > 0 && i < ultima && <button type="button" aria-label="Anterior" className="wr-toque left-0 w-1/3" {...toque(-1)} />}
         {i < ultima && <button type="button" aria-label="Siguiente" className="wr-toque right-0 w-2/3" {...toque(1)} />}

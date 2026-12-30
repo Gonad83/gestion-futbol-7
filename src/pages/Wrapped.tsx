@@ -8,6 +8,7 @@ import { filasTarjeta, type DatosTemporada } from '../lib/temporada';
 import { anioWrapped, armarWrapped, type VotoT } from '../lib/wrapped';
 import { compartirImagen, dibujarTarjeta } from '../lib/tarjetaImagen';
 import { aviso } from '../lib/avisos';
+import { CrearVideo } from './wrapped/CrearVideo';
 import { Historia } from './wrapped/Historia';
 
 /**
@@ -29,7 +30,8 @@ export default function Wrapped() {
   const [error, setError] = useState(false);
   const [intento, setIntento] = useState(0);
   const [elegido, setElegido] = useState('');
-  const [compartiendo, setCompartiendo] = useState(false);
+  // Desde el perfil se llega con ?video=1, directo a crearlo.
+  const [conVideo, setConVideo] = useState(parametros.get('video') === '1');
 
   useEffect(() => {
     if (!teamId) return;
@@ -61,9 +63,9 @@ export default function Wrapped() {
   const corto = jugador ? jugador.nickname || jugador.name.split(' ')[0] : '';
   const cerrar = useCallback(() => navigate('/dashboard'), [navigate]);
 
-  const compartir = async () => {
+  const cerrarVideo = useCallback(() => setConVideo(false), []);
+  const compartirComoImagen = async () => {
     if (!wrapped) return;
-    setCompartiendo(true);
     try {
       const filas = filasTarjeta(wrapped.resumen);
       if (wrapped.votos.total) filas.splice(2, 0, { etiqueta: 'Votos de mis compañeros', valor: String(wrapped.votos.total) });
@@ -72,8 +74,6 @@ export default function Wrapped() {
       if (r === 'descargada') aviso.ok('Imagen descargada: compártela en WhatsApp o Instagram.');
     } catch (e) {
       aviso.error('No se pudo crear la imagen: ' + (e as Error).message);
-    } finally {
-      setCompartiendo(false);
     }
   };
 
@@ -89,7 +89,12 @@ export default function Wrapped() {
 
   if (wrapped) {
     // Con otra key la historia parte de nuevo al cambiar de jugador.
-    return <Historia key={`${id}-${anio}`} wrapped={wrapped} nombre={nombre} corto={corto} equipo={equipo} compartiendo={compartiendo} onCompartir={compartir} onCerrar={cerrar} selector={selector} />;
+    return (
+      <>
+        <Historia key={`${id}-${anio}`} wrapped={wrapped} nombre={nombre} corto={corto} equipo={equipo} detenida={conVideo} onCompartir={() => setConVideo(true)} onCerrar={cerrar} selector={selector} />
+        {conVideo && teamId && <CrearVideo wrapped={wrapped} nombre={nombre} equipo={equipo} equipoId={teamId} jugadorId={id} cerrar={cerrarVideo} compartirImagen={compartirComoImagen} />}
+      </>
+    );
   }
 
   return (

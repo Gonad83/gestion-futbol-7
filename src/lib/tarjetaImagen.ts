@@ -34,7 +34,7 @@ function ajustar(ctx: CanvasRenderingContext2D, texto: string, peso: number, tam
   }
 }
 
-async function leerFoto(url?: string | null): Promise<ImageBitmap | null> {
+export async function leerFoto(url?: string | null): Promise<ImageBitmap | null> {
   if (!url) return null;
   try {
     const r = await fetch(url, { cache: 'no-cache' });
@@ -146,21 +146,9 @@ export async function dibujarTarjeta(t: Tarjeta): Promise<Blob> {
   return new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo crear la imagen.'))), 'image/png'));
 }
 
-/**
- * Comparte la imagen con el menú del celular (WhatsApp, Instagram…). Si el
- * navegador no lo permite, la descarga.
- */
-export async function compartirImagen(blob: Blob, nombre: string, texto: string): Promise<'compartida' | 'descargada' | 'cancelada'> {
-  const archivo = new File([blob], nombre, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [archivo] })) {
-    try {
-      await navigator.share({ files: [archivo], text: texto });
-      return 'compartida';
-    } catch (e) {
-      if ((e as Error)?.name === 'AbortError') return 'cancelada';
-      // Otro error: se descarga.
-    }
-  }
+export type Compartido = 'compartida' | 'descargada' | 'cancelada';
+
+export function descargarArchivo(blob: Blob, nombre: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -168,6 +156,26 @@ export async function compartirImagen(blob: Blob, nombre: string, texto: string)
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/**
+ * Comparte una imagen o un video con el menú del celular (WhatsApp, Instagram…).
+ * Si el navegador no lo permite, lo descarga.
+ */
+export async function compartirArchivo(blob: Blob, nombre: string, texto?: string): Promise<Compartido> {
+  const archivo = new File([blob], nombre, { type: blob.type });
+  if (navigator.canShare?.({ files: [archivo] })) {
+    try {
+      await navigator.share({ files: [archivo], ...(texto && { text: texto }) });
+      return 'compartida';
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return 'cancelada';
+      // Otro error: se descarga.
+    }
+  }
+  descargarArchivo(blob, nombre);
   return 'descargada';
 }
+
+export const compartirImagen = (blob: Blob, nombre: string, texto: string) => compartirArchivo(blob, nombre, texto);

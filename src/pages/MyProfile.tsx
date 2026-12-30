@@ -9,6 +9,7 @@ import { aviso } from '../lib/avisos';
 import { mostrarTelefono, normalizarTelefono } from '../lib/formato';
 import { BarraGuardar } from '../components/BarraGuardar';
 import { AnilloAsistencia } from './players/ListaPlantilla';
+import { MiWrapped } from './profile/MiWrapped';
 import { MisPagos } from './profile/MisPagos';
 import { MiRefuerzo, PedidosRefuerzo } from './profile/MiRefuerzo';
 
@@ -218,6 +219,7 @@ export default function MyProfile() {
         </Link>
       </section>
 
+      {playerProfile.team_id && <MiWrapped playerId={playerProfile.id} teamId={playerProfile.team_id} />}
       {playerProfile.team_id && <MisPagos playerId={playerProfile.id} teamId={playerProfile.team_id} />}
 
       <PedidosRefuerzo />
