@@ -175,6 +175,7 @@ export default function Settings() {
   const [avisoCumples, setAvisoCumples] = useState(true);
   const [avisoEventos, setAvisoEventos] = useState(true);
   const [avisoCobroPartido, setAvisoCobroPartido] = useState(true);
+  const [avisoWrapped, setAvisoWrapped] = useState(true);
 
   // Cómo cobra el equipo: cuota mensual, por partido o mixto.
   const [modoCobro, setModoCobro] = useState<ModoCobro>('mensual');
@@ -188,7 +189,7 @@ export default function Settings() {
 
   // Lo que hay que guardar, en un texto: si cambia respecto de lo guardado, hay cambios pendientes.
   const actual = JSON.stringify([teamName, paymentLink, paymentEnabled, city, commune, region, ageRange, preferredFormat, arenaVisible, teamDescription,
-    avisoPartidos, avisoCuotas, avisoCumples, avisoEventos, avisoCobroPartido, modoCobro, precioPartido]);
+    avisoPartidos, avisoCuotas, avisoCumples, avisoEventos, avisoCobroPartido, avisoWrapped, modoCobro, precioPartido]);
   const hayCambios = !loading && !errorCarga && (actual !== guardado || !!logoFile || !!bannerFile);
 
   useEffect(() => {
@@ -203,11 +204,11 @@ export default function Settings() {
           preferredFormat: data.preferred_format || '7vs7', arenaVisible: data.arena_visible ?? true, teamDescription: data.team_description || '',
           avisoPartidos: data.aviso_partidos ?? true, avisoCuotas: data.aviso_cuotas ?? true,
           avisoCumples: data.aviso_cumples ?? true, avisoEventos: data.aviso_eventos ?? true,
-          avisoCobroPartido: data.aviso_cobro_partido ?? true,
+          avisoCobroPartido: data.aviso_cobro_partido ?? true, avisoWrapped: data.aviso_wrapped ?? true,
           modoCobro: (data.modo_cobro || 'mensual') as ModoCobro,
           precioPartido: data.precio_partido != null ? String(Number(data.precio_partido)) : '',
         };
-        setAvisoCobroPartido(v.avisoCobroPartido); setModoCobro(v.modoCobro); setPrecioPartido(v.precioPartido);
+        setAvisoCobroPartido(v.avisoCobroPartido); setAvisoWrapped(v.avisoWrapped); setModoCobro(v.modoCobro); setPrecioPartido(v.precioPartido);
         setAvisoPartidos(v.avisoPartidos); setAvisoCuotas(v.avisoCuotas); setAvisoCumples(v.avisoCumples); setAvisoEventos(v.avisoEventos);
         setTeamName(v.teamName); setJoinCode(data.join_code || ''); setPaymentLink(v.paymentLink); setPaymentEnabled(v.paymentEnabled);
         setLogoUrl(data.logo_url || ''); setLogoPreview(data.logo_url || '');
@@ -215,7 +216,7 @@ export default function Settings() {
         setCity(v.city); setCommune(v.commune); setRegion(v.region); setAgeRange(v.ageRange);
         setPreferredFormat(v.preferredFormat); setArenaVisible(v.arenaVisible); setTeamDescription(v.teamDescription);
         setGuardado(JSON.stringify([v.teamName, v.paymentLink, v.paymentEnabled, v.city, v.commune, v.region, v.ageRange, v.preferredFormat, v.arenaVisible, v.teamDescription,
-          v.avisoPartidos, v.avisoCuotas, v.avisoCumples, v.avisoEventos, v.avisoCobroPartido, v.modoCobro, v.precioPartido]));
+          v.avisoPartidos, v.avisoCuotas, v.avisoCumples, v.avisoEventos, v.avisoCobroPartido, v.avisoWrapped, v.modoCobro, v.precioPartido]));
       }
       setLoading(false);
     });
@@ -262,6 +263,7 @@ export default function Settings() {
         aviso_cumples: avisoCumples,
         aviso_eventos: avisoEventos,
         aviso_cobro_partido: avisoCobroPartido,
+        aviso_wrapped: avisoWrapped,
         modo_cobro: modoCobro,
         precio_partido: precio,
       }).eq('id', teamId);
@@ -435,6 +437,9 @@ export default function Settings() {
             )}
             <Fila titulo="🎂 Cumpleaños" detalle="Saludo del equipo a cada jugador el día de su cumpleaños (si tiene fecha de nacimiento).">
               <Interruptor activo={avisoCumples} cambiar={() => setAvisoCumples(v => !v)} etiqueta="Saludo de cumpleaños" />
+            </Fila>
+            <Fila titulo="✨ Wrapped de fin de año" detalle="Cada 28 de diciembre, a cada jugador le llega su año: partidos, votos y su historia con música.">
+              <Interruptor activo={avisoWrapped} cambiar={() => setAvisoWrapped(v => !v)} etiqueta="Wrapped de fin de año" />
             </Fila>
             <Fila titulo="🎉 Eventos sociales" detalle="Asados y juntas: 24 h antes pregunta a quien no ha respondido si se suma o no.">
               <Interruptor activo={avisoEventos} cambiar={() => setAvisoEventos(v => !v)} etiqueta="Recordatorio de eventos sociales" />

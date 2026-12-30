@@ -1,9 +1,11 @@
 import React from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 export function ProtectedRoute({ requireAdmin = false }: { requireAdmin?: boolean }) {
   const { user, loading, isAdmin, sinEquipo } = useAuth();
+
+  const { pathname, search } = useLocation();
 
   const [showSlowMessage, setShowSlowMessage] = React.useState(false);
 
@@ -31,7 +33,8 @@ export function ProtectedRoute({ requireAdmin = false }: { requireAdmin?: boolea
   // Sin sesión (o con una vencida) se va a iniciar sesión, no a la portada:
   // quien abre la app instalada quiere entrar, no leer la publicidad.
   if (!user) {
-    return <Navigate to="/login" replace />;
+    // Quien viene del correo del Wrapped vuelve a él después de entrar.
+    return <Navigate to="/login" replace state={pathname === '/wrapped' ? { desde: pathname + search } : undefined} />;
   }
 
   // Con sesión pero sin equipo (p. ej. recién entró con Google): primero crea o se une a uno.

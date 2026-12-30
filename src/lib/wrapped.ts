@@ -3,7 +3,7 @@
  * cada jugador. Regla de tono: se destaca lo que hizo, nunca lo que le faltó;
  * lo que está en cero no aparece, y todo termina mirando al próximo año.
  */
-import { companerosDelAnio, mejorPartido, partidosDelAnio, resumenTemporada, type DatosTemporada, type JugadorT, type MejorPartido, type ResumenTemporada } from './temporada';
+import { companerosDelAnio, mejorPartido, partidosDelAnio, resumenTemporada, type DatosTemporada, type JugadorT, type MejorPartido, type ResumenTemporada } from './temporada.ts';
 
 export interface VotoT { match_id: string; voted_player_id: string | null }
 

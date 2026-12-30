@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Eye, EyeOff, ArrowLeft, ArrowRight, KeyRound, PlusCircle, ShieldCheck } from 'lucide-react';
 import { BotonGoogle } from '../components/BotonGoogle';
@@ -62,6 +62,7 @@ function CampoClave({ id, valor, cambiar, autoComplete, placeholder }: { id: str
 export default function Login() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const destino = (useLocation().state as { desde?: string } | null)?.desde ?? '/dashboard';
   const [params] = useSearchParams();
   const [modo, setModo] = useState<Modo>('entrar');
 
@@ -84,8 +85,8 @@ export default function Login() {
     : '');
 
   useEffect(() => {
-    if (user) navigate('/dashboard');
-  }, [user, navigate]);
+    if (user) navigate(destino);
+  }, [user, navigate, destino]);
 
   const ir = (m: Modo) => { setModo(m); setError(''); setExito(''); };
 
@@ -99,7 +100,7 @@ export default function Login() {
     try {
       const { error: err } = await Promise.race([supabase.auth.signInWithPassword({ email: email.trim(), password }), limite]);
       if (err) throw err;
-      navigate('/dashboard');
+      navigate(destino);
     } catch (err) {
       setError(err instanceof Error && err.message === 'timeout' ? 'El servidor no responde. Revisa tu conexión.' : mensajeDe(err));
     } finally {

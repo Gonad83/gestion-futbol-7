@@ -1,12 +1,14 @@
 import { modoCobroDe, pagaCuota } from '../lib/cobro';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SugerenciasNivel } from './admin/SugerenciasNivel';
+import { pedirWrapped } from './admin/enviarWrapped';
+import { anioWrapped, enTemporadaDeWrapped } from '../lib/wrapped';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { supabase, withTimeout } from '../lib/supabase';
 import {
   Trash2, Bell, BellOff, CheckCircle2, Circle, DollarSign, BellRing, Send, Loader2, Crown, ShieldCheck,
-  ChevronRight, Search, X, Pencil, Mail, ListChecks,
+  ChevronRight, Search, X, Pencil, Mail, ListChecks, Sparkles,
 } from 'lucide-react';
 import PlayerModal from '../components/PlayerModal';
 import { Capa } from '../components/Capa';
@@ -66,7 +68,7 @@ export default function AdminPlayers() {
   const [nextMatch, setNextMatch] = useState<any>(null);
   const [attendances, setAttendances] = useState<Asistencia[]>([]);
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [sending, setSending] = useState<'pago' | 'recordatorio' | 'lista' | null>(null);
+  const [sending, setSending] = useState<'pago' | 'recordatorio' | 'lista' | 'wrapped' | null>(null);
   const [equipo, setEquipo] = useState({ nombre: '', cuota: 0, linkPago: '', modoCobro: 'mensual' });
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [busqueda, setBusqueda] = useState('');
@@ -279,6 +281,32 @@ export default function AdminPlayers() {
     setSending(null);
   };
 
+  /** El Wrapped sale solo cada 28 de diciembre; aquí se prueba o se adelanta. */
+  const enviarWrapped = async (prueba: boolean) => {
+    setMenuEnvio(false);
+    if (!teamId) return;
+    setSending('wrapped');
+    try {
+      if (prueba) {
+        await pedirWrapped(teamId, { prueba: true });
+        aviso.ok('Prueba enviada a tu correo.');
+        return;
+      }
+      const { destinatarios = [], ya_enviados = 0, omitido } = await pedirWrapped(teamId, { simular: true });
+      const n = destinatarios.length;
+      if (omitido) { aviso.info(`Todavía no se puede enviar. ${omitido}.`); return; }
+      if (n === 0) { aviso.info(ya_enviados ? 'Todos ya recibieron su Wrapped de este año.' : 'No hay jugadores con correo.'); return; }
+      if (!(await confirmar(`¿Enviar su Wrapped ${anioWrapped()} a ${n} ${n === 1 ? 'jugador' : 'jugadores'}?${ya_enviados ? ` Otros ${ya_enviados} ya lo recibieron.` : ''} Un correo enviado no se puede deshacer.`, { textoConfirmar: 'Enviar' }))) return;
+      const { enviados = 0, error } = await pedirWrapped(teamId);
+      if (error) aviso.error(`Se enviaron ${enviados} de ${n}. Puedes reintentar: no se repite a quien ya lo recibió.`);
+      else aviso.ok(`Wrapped enviado a ${enviados} ${enviados === 1 ? 'jugador' : 'jugadores'}.`);
+    } catch (e) {
+      aviso.error('No se pudo enviar el Wrapped: ' + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setSending(null);
+    }
+  };
+
   const sinCuenta = players.filter(p => !p.user_id).length;
   const sinAvisos = players.filter(p => p.notify === false).length;
   const activos = players.filter(p => p.status === 'Activo').length;
@@ -316,6 +344,17 @@ export default function AdminPlayers() {
               <button type="button" role="menuitem" onClick={() => sendBulk('lista')} className={opcionMenu} style={{ color: 'rgba(255,255,255,0.8)' }}>
                 <ListChecks size={16} /> Lista final al grupo
               </button>
+              {enTemporadaDeWrapped() && (
+                <>
+                  <div className="h-px my-1.5 bg-white/[0.07]" />
+                  <button type="button" role="menuitem" onClick={() => enviarWrapped(true)} className={opcionMenu} style={{ color: 'rgba(255,255,255,0.8)' }}>
+                    <Mail size={16} /> Wrapped: enviarme una prueba
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => enviarWrapped(false)} className={opcionMenu} style={{ color: '#44f3a9' }}>
+                    <Sparkles size={16} /> Wrapped a todo el equipo
+                  </button>
+                </>
+              )}
               <div className="h-px my-1.5 bg-white/[0.07]" />
               <button type="button" role="menuitem" onClick={() => bulkNotify(true)} className={opcionMenu} style={{ color: 'rgba(255,255,255,0.8)' }}>
                 <Bell size={16} /> Activar correos a todos
