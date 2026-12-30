@@ -22,10 +22,13 @@ describe('extras del wrapped', () => {
     expect(ver(2).extras.semanas).toEqual([]);
   });
 
-  it('cuenta la lesión y los partidos desde que volvió', () => {
+  it('cuenta la lesión por mes, y calla los momentos que caen dentro de ella', () => {
     const l = ver(0, x({ lesiones: [{ player_id: 'a', desde: '2026-05-10', hasta: '2026-07-14' }] })).extras.lesion;
     expect(l).toMatchObject({ activa: false });
-    expect(l?.texto).toMatch(/10 de mayo.*14 de julio.*jugaste 2 partidos/);
+    expect(l?.texto).toMatch(/^En mayo una lesión.*En julio volviste a la cancha/);
+    const momentos = ver(0, x({ lesiones: [{ player_id: 'a', desde: '2026-05-01', hasta: '2026-07-14' }] })).cronica.momentos;
+    expect(momentos.length).toBeGreaterThan(0);
+    expect(momentos.every((m) => m.iso >= '2026-07-14')).toBe(true);
     expect(ver(1, x({ lesiones: [{ player_id: 'a', desde: '2026-05-10', hasta: null }] })).extras.lesion).toBeNull();
     expect(ver(0, x({ lesiones: [{ player_id: 'a', desde: '2024-05-10', hasta: '2024-06-01' }] })).extras.lesion).toBeNull();
   });

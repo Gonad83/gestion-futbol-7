@@ -94,6 +94,9 @@ export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number,
   if (!resumen.jugados && extras.torneo) {
     cronica = { ...cronica, titular: `${nombreCorto(jugador)} se guardó para el torneo`, sello: { nombre: 'Carta de torneo', texto: extras.torneo.texto } };
   }
+  // Un momento feliz fechado durante la lesión se contradiría con ella.
+  const lesion = extras.lesion;
+  if (lesion) cronica = { ...cronica, momentos: cronica.momentos.filter((m) => m.iso.slice(0, 10) < lesion.desde || (!!lesion.hasta && m.iso.slice(0, 10) >= lesion.hasta)) };
   // Volver de una lesión larga es la noticia del año de esa persona.
   if (extras.lesion && extras.lesion.dias >= 60 && resumen.jugados) {
     const corto = nombreCorto(jugador);

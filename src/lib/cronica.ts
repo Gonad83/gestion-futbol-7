@@ -11,7 +11,7 @@ import { companerosDelAnio, partidosDelAnio, plural, resumenTemporada, type Dato
 import type { VotoT } from './wrapped.ts';
 
 export type Linea = 'arco' | 'defensa' | 'banda' | 'medio' | 'ataque';
-export interface Momento { fecha: string; titulo: string; texto: string }
+export interface Momento { iso: string; fecha: string; titulo: string; texto: string }
 export interface Cronica {
   sello: { nombre: string; texto: string };
   titular: string;
@@ -194,7 +194,7 @@ const FINAL = [
 function momentosDe(p: Perfil, n: number): Momento[] {
   if (!p.jugadas.length) return [];
   const fecha = (i: number) => p.fechas[p.jugadas[i]];
-  const m: (Momento & { iso: string; peso: number })[] = [];
+  const m: (Momento & { peso: number })[] = [];
   const poner = (iso: string, peso: number, titulo: string, texto: string, cuando = dia(iso)) => {
     if (!m.some((x) => x.iso === iso)) m.push({ iso, peso, fecha: cuando, titulo, texto });
   };
@@ -205,7 +205,7 @@ function momentosDe(p: Perfil, n: number): Momento[] {
   if (p.nuevo) poner(fecha(0), 8, 'Tu debut', 'La primera vez con esta camiseta.');
   else poner(fecha(0), 4, PARTIDA[n % 3].titulo, PARTIDA[n % 3].texto);
   poner(fecha(p.jugadas.length - 1), 5, FINAL[n % 3].titulo, FINAL[n % 3].texto);
-  return m.sort((a, b) => b.peso - a.peso).slice(0, 4).sort((a, b) => a.iso.localeCompare(b.iso)).map(({ fecha: f, titulo, texto }) => ({ fecha: f, titulo, texto }));
+  return m.sort((a, b) => b.peso - a.peso).slice(0, 4).sort((a, b) => a.iso.localeCompare(b.iso)).map(({ iso, fecha: f, titulo, texto }) => ({ iso, fecha: f, titulo, texto }));
 }
 
 function calcular(d: DatosTemporada, anio: number, votos: VotoT[]): Map<string, Cronica> {

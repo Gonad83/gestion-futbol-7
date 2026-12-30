@@ -19,7 +19,7 @@ export interface ExtrasT {
 export interface Extras {
   semanas: { semana: string; partido: string; votos: number }[];
   semanasLider: boolean;        // nadie del equipo lo fue más veces
-  lesion: { titulo: string; texto: string; activa: boolean; dias: number } | null; // dias: cuánto duró, si ya terminó
+  lesion: { titulo: string; texto: string; activa: boolean; dias: number; desde: string; hasta: string | null } | null; // dias: cuánto duró, si ya terminó
   torneo: { titulo: string; partidos: number; goles: number; texto: string } | null;
   ficha: { etiqueta: string; valor: string }[];
 }
@@ -30,14 +30,19 @@ export const diaDe = (iso: string) => new Intl.DateTimeFormat('es-CL', { timeZon
 const enChile = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(new Date(iso));
 const unir = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}`);
 
-function lesionDe(l: LesionT | undefined, jugados: string[], anio: number, torneo: boolean): Extras['lesion'] {
+const mesDe = (iso: string) => new Intl.DateTimeFormat('es-CL', { timeZone: 'UTC', month: 'long' }).format(new Date(iso));
+
+/** Se cuenta por mes y no por día: las fechas suelen anotarse de memoria. */
+function lesionDe(l: LesionT | undefined, anio: number, torneo: boolean): Extras['lesion'] {
   if (!l) return null;
-  // Si venía de antes del año no se nombra el día: "el 1 de enero" no le diría nada.
-  const deAntes = l.desde <= `${anio}-01-01`;
-  if (!l.hasta) return { activa: true, dias: 0, titulo: 'Primero, recupérate', texto: `${deAntes ? 'Una lesión te tuvo fuera de la cancha todo el año.' : `El ${diaDe(l.desde)} una lesión te sacó de la cancha.`} Sin apuro: tu lugar en el equipo te espera.` };
-  const despues = jugados.filter((f) => f >= l.hasta!).length;
-  const dias = Math.round((Date.parse(l.hasta) - Date.parse(l.desde)) / 864e5);
-  return { activa: false, dias, titulo: 'Te lesionaste, y volviste', texto: `${deAntes ? 'Partiste el año con una lesión que te dejó fuera.' : `El ${diaDe(l.desde)} una lesión te dejó fuera.`} El ${diaDe(l.hasta)} ya estabas de vuelta${despues ? `, y desde entonces jugaste ${plural(despues, 'partido', 'partidos')}${torneo ? ' y llegaste al Inter Generaciones' : ''}` : ''}. Eso no lo mide ninguna estadística.` };
+  const { desde, hasta } = l;
+  const deAntes = desde <= `${anio}-01-01`;
+  if (!hasta) return { activa: true, dias: 0, desde, hasta, titulo: 'Primero, recupérate', texto: `${deAntes ? 'Una lesión te tuvo fuera de la cancha todo el año.' : `En ${mesDe(desde)} una lesión te sacó de la cancha.`} Sin apuro: tu lugar en el equipo te espera.` };
+  const mismoMes = !deAntes && desde.slice(0, 7) === hasta.slice(0, 7);
+  return {
+    activa: false, desde, hasta, dias: Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5), titulo: 'Te lesionaste, y volviste',
+    texto: `${deAntes ? 'Partiste el año con una lesión que te dejó fuera.' : `En ${mesDe(desde)} una lesión te dejó fuera.`} ${mismoMes ? 'Ese mismo mes' : `En ${mesDe(hasta)}`} volviste${torneo ? ', y alcanzaste a estar en el Inter Generaciones' : ' a la cancha'}. Eso no lo mide ninguna estadística.`,
+  };
 }
 
 // Cierres del torneo: se reparten entre los convocados para que no lean todos lo mismo.
@@ -133,7 +138,7 @@ export function armarExtras(d: DatosTemporada, j: JugadorT, anio: number, x?: Ex
   const llego = !!torneo && !!lesion?.hasta && lesion.hasta <= (PROGRAMAS[anio]?.dias[0].fecha ?? '');
   return {
     semanas, semanasLider: semanas.length > 0 && [...veces.values()].every((n) => n <= semanas.length),
-    lesion: lesionDe(lesion, jugados.map((p) => enChile(p.date)), anio, llego),
+    lesion: lesionDe(lesion, anio, llego),
     torneo, ficha,
   };
 }
