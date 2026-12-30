@@ -54,7 +54,7 @@ function Cuenta({ hasta, acento }: { hasta: number; acento?: boolean }) {
 /** Tamaño de letra para que la palabra más larga quepa entera en un celular. */
 const letra = (texto: string, max: number) => `${Math.min(max, 30 / Math.max(...texto.split(' ').map((p) => p.length)))}rem`;
 
-const fechaLarga = (iso: string) => new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' });
+const fechaLarga = (iso: string) => new Date(iso).toLocaleDateString('es-CL', { timeZone: 'America/Santiago', day: 'numeric', month: 'long' });
 
 const puesto = (n: number | null, que: string) => (n === 1 ? `Nadie en el equipo ${que} más que tú.` : n === 2 ? 'Segundo lugar del equipo.' : n === 3 ? 'Tercer lugar del equipo.' : null);
 
@@ -70,7 +70,7 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
     <>
       <Foto url={w.foto} nombre={nombre} className="wr-foto-grande" />
       <p className="wr-texto mt-6">{equipo}, {r.anio}</p>
-      <h1 className="wr-titulo mt-1">{corto}, este fue tu año en la cancha</h1>
+      <h1 className="wr-titulo mt-1" style={{ fontSize: letra(w.cronica.titular, 2.5) }}>{w.cronica.titular}</h1>
     </>
   ) });
 
@@ -148,6 +148,18 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
     ) });
   }
 
+  // Sin goles anotados, su gran partido es el que más votos le dio.
+  const estelar = w.cronica.estelar;
+  if (!w.mejor && estelar && estelar.votos > 1) {
+    l.push({ id: 'estelar', tono: 'oro', trazo: 'corner', voz: 'mejor', ovacion: estelar.mvp, contenido: (
+      <>
+        <p className="wr-texto">Si pudieras volver a jugar un partido, que sea el del</p>
+        <h2 className="wr-titulo mt-2" style={{ fontSize: '3.25rem' }}>{fechaLarga(estelar.fecha)}</h2>
+        <p className="wr-texto mt-5">Ese día {estelar.votos} compañeros votaron por ti{estelar.mvp ? ' y te llevaste el MVP' : ''}.</p>
+      </>
+    ) });
+  }
+
   if (r.ganados > 0) {
     l.push({ id: 'triunfos', tono: 'noche', trazo: 'centro', voz: r.empatados + r.perdidos > 0 ? 'triunfos' : undefined, contenido: (
       <>
@@ -195,6 +207,37 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
     ) });
   }
 
+  const rival = w.cronica.rival;
+  if (rival) {
+    l.push({ id: 'rival', tono: 'oro', trazo: 'centro', contenido: (
+      <>
+        <div className="flex items-center gap-4 mb-6">
+          <Foto url={w.foto} nombre={nombre} /><span className="wr-titulo" aria-hidden="true">vs</span><Foto url={w.fotoRival} nombre={rival.nombre} />
+        </div>
+        <p className="wr-texto">Tu clásico personal</p>
+        <h2 className="wr-titulo mt-2" style={{ fontSize: letra(rival.nombre, 3.25) }}>{rival.nombre}</h2>
+        <p className="wr-texto mt-5">{rival.veces} veces les tocó en equipos contrarios. Ese duelo ya es tradición.</p>
+      </>
+    ) });
+  }
+
+  if (w.cronica.momentos.length > 1) {
+    l.push({ id: 'momentos', tono: 'azul', trazo: 'area', contenido: (
+      <>
+        <h2 className="wr-titulo">Fechas para guardar</h2>
+        <ol className="mt-6 space-y-4">
+          {w.cronica.momentos.map((m) => (
+            <li key={m.fecha + m.titulo}>
+              <p className="text-sm font-bold opacity-70 first-letter:uppercase">{m.fecha}</p>
+              <p className="font-headline text-xl font-black leading-tight">{m.titulo}</p>
+              <p className="text-base font-semibold leading-snug">{m.texto}</p>
+            </li>
+          ))}
+        </ol>
+      </>
+    ) });
+  }
+
   l.push({ id: 'sello', tono: 'noche', trazo: 'corner', voz: 'sello', contenido: (
     <>
       <p className="wr-texto">Si tu {r.anio} tuviera un nombre, sería</p>
@@ -207,7 +250,7 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
     l.push({ id: 'gracias', tono: w.foto ? 'noche' : 'oro', trazo: 'centro', voz: 'gracias', fondo: w.foto, contenido: (
       <>
         <h2 className="wr-titulo" style={{ fontSize: letra(corto, 3.25) }}>Gracias, {corto}</h2>
-        <p className="wr-texto mt-4">Por cada pase, cada carrera y cada abrazo. {equipo} es mejor porque estás tú.</p>
+        <p className="wr-texto mt-4">{w.cronica.gracias.replace(/^Gracias por/, 'Por')} {equipo} es mejor porque estás tú.</p>
       </>
     ) });
   }
@@ -346,7 +389,7 @@ export function Historia({ wrapped, nombre, corto, equipo, compartiendo, onCompa
     onClick: (e: React.MouseEvent) => { if (e.detail === 0 || Date.now() - desde.current < 350) ir(paso); },
   });
 
-  const dura = Math.max(7000, (actual.voz ? duraciones[actual.voz] : 0) + (actual.ovacion ? 3000 : 2300));
+  const dura = Math.max(actual.id === 'momentos' ? 12000 : 7000, (actual.voz ? duraciones[actual.voz] : 0) + (actual.ovacion ? 3000 : 2300));
 
   return (
     <div className="wr-fondo">

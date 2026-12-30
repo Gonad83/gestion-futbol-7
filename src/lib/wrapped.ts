@@ -4,6 +4,7 @@
  * lo que está en cero no aparece, y todo termina mirando al próximo año.
  */
 import { companerosDelAnio, mejorPartido, partidosDelAnio, resumenTemporada, type DatosTemporada, type JugadorT, type MejorPartido, type ResumenTemporada } from './temporada.ts';
+import { cronicaDe, mayuscula, type Cronica } from './cronica.ts';
 
 export interface VotoT { match_id: string; voted_player_id: string | null }
 
@@ -19,7 +20,9 @@ export interface Wrapped {
   companeros: number;               // compañeros distintos con los que jugó
   foto: string | null;
   fotoSocio: string | null;
-  sello: { nombre: string; texto: string };
+  fotoRival: string | null;
+  sello: Cronica['sello'];          // no se repite dentro del equipo
+  cronica: Cronica;                 // lo que solo le pasó a este jugador
   metas: string[];                  // para el año siguiente
   mensaje: string;
 }
@@ -40,22 +43,7 @@ function podio(valor: number, todos: number[]): number | null {
   return puesto <= 3 ? puesto : null;
 }
 
-function elegirSello(r: ResumenTemporada, puestoGoles: number | null, puestoAsistencias: number | null, puestoMvp: number | null, votos: number): Wrapped['sello'] {
-  const conResultado = r.ganados + r.empatados + r.perdidos;
-  if (r.jugados === 0) return { nombre: 'Fichaje pendiente', texto: 'Tu camiseta sigue colgada en el camarín, lista para cuando vuelvas.' };
-  if (puestoMvp === 1 && r.mvps >= 2) return { nombre: 'Alma de figura', texto: 'Cuando el partido pedía a alguien, apareciste tú. Y tus compañeros lo votaron.' };
-  if (puestoGoles === 1 && r.goles >= 3) return { nombre: 'Olfato de gol', texto: 'Nadie en el equipo la mandó a guardar más veces que tú.' };
-  if (puestoAsistencias === 1 && r.asistencias >= 3) return { nombre: 'Visión de juego', texto: 'Ves el pase antes que el resto. Muchos goles del año empezaron en tus pies.' };
-  if (r.asistenciaPct >= 85 && r.jugados >= 5) return { nombre: 'Presencia infaltable', texto: 'Con frío, con lluvia o con sueño: si había partido, estabas.' };
-  if (conResultado >= 5 && r.ganados / conResultado >= 0.6) return { nombre: 'Amuleto del equipo', texto: 'Tenerte en la cancha se nota: tu equipo gana mucho más de lo que pierde.' };
-  if (votos >= 2) return { nombre: 'Elección del camarín', texto: 'Tus compañeros te dieron su voto más de una vez. Ese respeto se gana en la cancha.' };
-  if (r.asistenciaPct >= 50) return { nombre: 'Motor constante', texto: 'Los equipos se sostienen con gente que vuelve semana a semana. Como tú.' };
-  if (r.mejorRacha >= 5) return { nombre: 'Racha encendida', texto: `Jugaste ${r.mejorRacha} partidos seguidos. Cuando agarras ritmo, no te para nadie.` };
-  if (r.jugados >= 10) return { nombre: 'Corazón de equipo', texto: `${r.jugados} veces dejaste todo de lado para jugar con los tuyos. Eso es querer la camiseta.` };
-  return { nombre: 'Carta bajo la manga', texto: 'Cada vez que llegaste, sumaste. El equipo te quiere ver más seguido.' };
-}
-
-function elegirMetas(r: ResumenTemporada, d: DatosTemporada, jugador: JugadorT): string[] {
+function elegirMetas(r: ResumenTemporada, d: DatosTemporada, jugador: JugadorT, rival: Cronica['rival'], votos: number): string[] {
   if (r.jugados === 0) return ['Volver a la cancha', 'Jugar tres partidos seguidos', 'Celebrar un triunfo con el equipo'];
   const arquero = jugador.position === 'Portero';
   const metas = [r.jugados === 1 ? 'Ir por tu segundo partido, y por muchos más' : `Superar tus ${r.jugados} partidos`];
@@ -63,20 +51,33 @@ function elegirMetas(r: ResumenTemporada, d: DatosTemporada, jugador: JugadorT):
   else if (r.asistencias > 0) metas.push(`Llegar a las ${r.asistencias + Math.max(1, Math.ceil(r.asistencias * 0.25))} asistencias de gol`);
   // Solo si el equipo anota goles: si no, el cero no dice nada del jugador.
   else if (!arquero && d.stats.some((s) => s.goles > 0)) metas.push('Gritar tu primer gol del año');
-  if (d.mvps.length > 0) metas.push(r.mvps > 0 ? 'Volver a ser MVP' : 'Ganarte tu primer MVP');
+  if (d.mvps.length > 0) metas.push(r.mvps > 0 ? 'Volver a ser MVP' : votos > 1 ? `Convertir tus ${votos} votos en un MVP` : 'Ganarte tu primer MVP');
+  if (rival) metas.push(`Ganarle el próximo duelo a ${rival.nombre}`);
+  else if (r.socio) metas.push(`Volver a hacer dupla con ${r.socio.nombre}`);
   metas.push(`Jugar ${r.mejorRacha + 1} partidos seguidos`);
   return metas.slice(0, 3);
 }
 
-function elegirMensaje(r: ResumenTemporada): string {
+const CIERRE: Record<Cronica['linea'], string> = {
+  arco: 'Tu mejor atajada todavía no la haces. Los guantes te esperan.',
+  defensa: 'El quite que va a definir un partido todavía es tuyo. Nos vemos atrás.',
+  banda: 'Queda mucha banda por correr. Nos vemos en la cancha.',
+  medio: 'Tu mejor pase todavía no lo das. Nos vemos en la cancha.',
+  ataque: 'El gol que vas a contar toda la vida todavía no lo haces. Nos vemos arriba.',
+};
+
+function elegirMensaje(r: ResumenTemporada, linea: Cronica['linea']): string {
   if (r.jugados === 0) return 'Todo gran regreso parte con un “confirmo”. Te esperamos.';
   if (r.perdidos > r.ganados) return 'Los años difíciles forman a los equipos que después ganan. Lo que viene es nuestro.';
   if (r.asistenciaPct >= 75) return 'Ya demostraste el compromiso. Ahora vamos por más, y vamos juntos.';
-  return 'Lo mejor de tu fútbol todavía no se juega. Nos vemos en la cancha.';
+  return CIERRE[linea];
 }
 
-export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number, votos: VotoT[] = []): Wrapped {
+const SIN_VOTOS: VotoT[] = [];
+
+export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number, votos: VotoT[] = SIN_VOTOS): Wrapped {
   const resumen = resumenTemporada(d, jugador, anio);
+  if (resumen.socio) resumen.socio.nombre = mayuscula(resumen.socio.nombre);
   const partidos = partidosDelAnio(d, jugador, anio);
   const porMes = new Array(12).fill(0) as number[];
   for (const p of partidos) if (p.jugo) porMes[p.mes]++;
@@ -85,6 +86,8 @@ export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number,
   const equipo = d.jugadores.map((j) => resumenTemporada(d, j, anio));
   const puestoGoles = podio(resumen.goles, equipo.map((e) => e.goles));
   const puestoAsistencias = podio(resumen.asistencias, equipo.map((e) => e.asistencias));
+  const cronica = cronicaDe(d, jugador, anio, votos);
+  const fotoDe = (id?: string) => d.jugadores.find((j) => j.id === id)?.photo_url || null;
   return {
     resumen, partidos, porMes, puestoGoles, puestoAsistencias,
     puestoJugados: podio(resumen.jugados, equipo.map((e) => e.jugados)),
@@ -92,9 +95,11 @@ export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number,
     mejor: mejorPartido(d, jugador, anio),
     companeros: companerosDelAnio(d, jugador, anio),
     foto: jugador.photo_url || null,
-    fotoSocio: d.jugadores.find((j) => j.id === resumen.socio?.id)?.photo_url || null,
-    sello: elegirSello(resumen, puestoGoles, puestoAsistencias, podio(resumen.mvps, equipo.map((e) => e.mvps)), recibidos.length),
-    metas: elegirMetas(resumen, d, jugador),
-    mensaje: elegirMensaje(resumen),
+    fotoSocio: fotoDe(resumen.socio?.id),
+    fotoRival: fotoDe(cronica.rival?.id),
+    sello: cronica.sello,
+    cronica,
+    metas: elegirMetas(resumen, d, jugador, cronica.rival, recibidos.length),
+    mensaje: elegirMensaje(resumen, cronica.linea),
   };
 }

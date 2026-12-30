@@ -66,13 +66,23 @@ async function enviarEquipo(db: Db, equipo: { id: number; team_name: string | nu
     const jugador = datos.jugadores.find((j) => j.id === f.id);
     if (!jugador) return [];
     const w = armarWrapped(datos, jugador, anio, votos);
-    const corto = (jugador.nickname || jugador.name.split(' ')[0]).trim();
-    const cifras = { jugados: w.resumen.jugados, votos: w.votos.total, goles: w.resumen.goles, mvps: w.resumen.mvps, racha: w.resumen.mejorRacha, sello: w.sello.nombre };
-    const { html } = templateWrapped({ ...cifras, corto: escapar(corto), teamName: escapar(nombreEquipo), anio, foto: fotoSegura(jugador.photo_url) });
-    // El asunto es texto plano: va con el nombre sin escapar.
-    const { subject } = templateWrapped({ ...cifras, corto, teamName: nombreEquipo, anio, foto: '' });
+    const c = w.cronica;
+    const cifras = { jugados: w.resumen.jugados, votos: w.votos.total, goles: w.resumen.goles, mvps: w.resumen.mvps, racha: w.resumen.mejorRacha };
+    const textos = {
+      teamName: nombreEquipo, titular: c.titular, sello: c.sello.nombre, texto: c.sello.texto, gracias: c.gracias, mensaje: w.mensaje,
+      socio: w.resumen.socio?.nombre ?? '', rival: c.rival?.nombre ?? '',
+    };
+    const armar = (e: (v: unknown) => string) => templateWrapped({
+      ...cifras, anio, linea: c.linea, puntos: w.partidos.map((p) => p.jugo), foto: fotoSegura(jugador.photo_url),
+      ...(Object.fromEntries(Object.entries(textos).map(([k, v]) => [k, e(v)])) as typeof textos),
+      socioVeces: w.resumen.socio?.veces ?? 0, rivalVeces: c.rival?.veces ?? 0,
+      momentos: c.momentos.map((m) => ({ fecha: e(m.fecha), titulo: e(m.titulo), texto: e(m.texto) })), metas: w.metas.map(e),
+    });
+    const { html } = armar(escapar);
+    // El asunto es texto plano: va sin escapar.
+    const { subject } = armar(String);
     return [{
-      id: f.id, resumen: { jugador: jugador.name, ...cifras, foto: Boolean(fotoSegura(jugador.photo_url)) },
+      id: f.id, resumen: { jugador: jugador.name, asunto: subject, sello: c.sello.nombre, ...cifras, foto: Boolean(fotoSegura(jugador.photo_url)) },
       correo: { from: `${nombreEquipo.replace(/[<>"\r\n]/g, '').slice(0, 60)} <noreply@miclubpro.cl>`, to: f.email.trim(), subject: subject.replace(/[\r\n]+/g, ' '), html },
     }];
   });
