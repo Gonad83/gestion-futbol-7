@@ -1,0 +1,6 @@
+/* Celular de mentira, fuera de la vista, del que se copian las láminas para el video. */
+.wr-captura { position: fixed; left: -5000px; top: 0; pointer-events: none; }
+.wr-captura .wr-marco { width: 100%; min-width: 0; height: 100%; border-radius: 0; transition: none; }
+.wr-captura .wr-lamina { padding: 64px 28px 44px; }
+.wr-captura .wr-numero { font-size: 160px; }
+.wr-captura *, .wr-captura .wr-retrato .we-mosaico { animation: none !important; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
-import duraciones from '../../lib/wrappedVoz.json';
+import type duraciones from '../../lib/wrappedVoz.json';
+import { segundosDe } from './mezcla';
 import { Sonido } from './sonido';
 import './wrapped.css';
 
@@ -19,7 +20,7 @@ export interface Lamina {
 }
 
 /** Líneas de cancha, el dibujo de fondo de todas las láminas. */
-function Cancha({ trazo }: { trazo: Lamina['trazo'] }) {
+export function Cancha({ trazo }: { trazo: Lamina['trazo'] }) {
   return (
     <svg className="wr-cancha" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       {trazo === 'centro' && <><path d="M0 400H400" /><circle cx="200" cy="400" r="150" /><circle cx="200" cy="400" r="4" /></>}
@@ -141,11 +142,11 @@ export function Reproductor({ laminas: antes, final, etiqueta, partir, detenida:
     onClick: (e: React.MouseEvent) => { if (e.detail === 0 || Date.now() - desde.current < 350) ir(paso); },
   });
 
-  const dura = Math.max(actual.minimo ?? 7000, (actual.voz ? duraciones[actual.voz] : 0) + (actual.ovacion ? 3000 : 2300));
+  const dura = segundosDe(actual);
 
   return (
     <div className="wr-fondo">
-      <main className={`wr-marco wr-${actual.tono} ${detenida ? 'wr-pausa' : ''}`} style={{ '--wr-dura': `${dura}ms` } as CSSProperties} aria-label={etiqueta}>
+      <main className={`wr-marco wr-${actual.tono} ${detenida ? 'wr-pausa' : ''}`} style={{ '--wr-dura': `${dura}s` } as CSSProperties} aria-label={etiqueta}>
         {actual.fondo ? <span className="wr-retrato">{actual.fondo}</span> : <Cancha trazo={actual.trazo} />}
         {i > 0 && i < ultima && <button type="button" aria-label="Anterior" className="wr-toque left-0 w-1/3" {...toque(-1)} />}
         {i < ultima && <button type="button" aria-label="Siguiente" className="wr-toque right-0 w-2/3" {...toque(1)} />}

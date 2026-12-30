@@ -8,8 +8,8 @@ import { compartirImagen, dibujarTarjeta } from '../lib/tarjetaImagen';
 import { anioWrapped } from '../lib/wrapped';
 import { armarWrappedEquipo, filasEquipo, type WrappedEquipo as Datos } from '../lib/wrappedEquipo';
 import { CrearVideo } from './wrapped/CrearVideo';
-import { escenasEquipo } from './wrapped/escenasEquipo';
 import { HistoriaEquipo } from './wrapped/HistoriaEquipo';
+import { laminasVideoEquipo } from './wrapped/laminasEquipo';
 
 /** Wrapped de todo el equipo (/wrapped/equipo, con ?anio= opcional). Lo ve cualquiera del plantel. */
 export default function WrappedEquipo() {
@@ -69,7 +69,7 @@ export default function WrappedEquipo() {
     return (
       <>
         <HistoriaEquipo wrapped={wrapped} equipo={equipo} compartiendo={compartiendo} conPersonal={!!playerProfile} detenida={conVideo} onVideo={() => setConVideo(true)} onCompartir={compartir} onCerrar={cerrar} />
-        {conVideo && <CrearVideo escenas={() => escenasEquipo(wrapped, equipo)} audio="video-equipo" archivo={`wrapped-equipo-${anio}.mp4`} cerrar={cerrarVideo} compartirImagen={compartir} />}
+        {conVideo && <CrearVideo laminas={() => laminasVideoEquipo(wrapped, equipo)} archivo={`wrapped-equipo-${anio}.mp4`} cerrar={cerrarVideo} compartirImagen={compartir} />}
       </>
     );
   }

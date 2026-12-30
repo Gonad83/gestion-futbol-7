@@ -10,8 +10,8 @@ import { compartirImagen, dibujarTarjeta } from '../lib/tarjetaImagen';
 import { aviso } from '../lib/avisos';
 import { guardarVideo } from '../lib/api/videoWrapped';
 import { CrearVideo } from './wrapped/CrearVideo';
-import { escenasDe } from './wrapped/escenasVideo';
 import { Historia } from './wrapped/Historia';
+import { laminasVideo } from './wrapped/laminas';
 
 /**
  * Wrapped del año (/wrapped, con ?anio= opcional). Cada jugador ve el suyo; el
@@ -94,7 +94,7 @@ export default function Wrapped() {
     return (
       <>
         <Historia key={`${id}-${anio}`} wrapped={wrapped} nombre={nombre} corto={corto} equipo={equipo} detenida={conVideo} onCompartir={() => setConVideo(true)} onCerrar={cerrar} selector={selector} />
-        {conVideo && teamId && <CrearVideo escenas={() => escenasDe(wrapped, nombre, equipo)} audio="video" archivo={`wrapped-${anio}.mp4`} guardar={(v) => guardarVideo(teamId, id, anio, v)} cerrar={cerrarVideo} compartirImagen={compartirComoImagen} />}
+        {conVideo && teamId && <CrearVideo laminas={() => laminasVideo(wrapped, nombre, corto, equipo)} archivo={`wrapped-${anio}.mp4`} guardar={(v) => guardarVideo(teamId, id, anio, v)} cerrar={cerrarVideo} compartirImagen={compartirComoImagen} />}
       </>
     );
   }

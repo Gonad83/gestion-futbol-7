@@ -5,9 +5,9 @@
  * cambiar, y la música tiene que bajar mientras habla la voz. El navegador solo
  * deja sonar después de un toque: por eso empezar() se llama desde un botón.
  */
-const MUSICA = 0.75;
-const MUSICA_CON_VOZ = 0.28;
-const ruta = (archivo: string) => `/audio/wrapped/${archivo}.mp3`;
+export const MUSICA = 0.75;
+export const MUSICA_CON_VOZ = 0.28;
+export const ruta = (archivo: string) => `/audio/wrapped/${archivo}.mp3`;
 
 export class Sonido {
   private ctx: AudioContext | null = null;

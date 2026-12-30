@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { VideoWrapped } from '../../components/VideoWrapped';
-import type { Escena } from './escenasVideo';
+import type { Lamina } from './Reproductor';
 import { crearVideo, puedeCrearVideo } from './video';
 
 interface Props {
   /** Se leen una sola vez, al abrir. */
-  escenas: () => Escena[];
-  audio: 'video' | 'video-equipo';
+  laminas: () => Lamina[];
   archivo: string;
   /** Para dejarlo en el perfil; sin esto solo se descarga o comparte. */
   guardar?: (video: Blob) => Promise<void>;
@@ -17,12 +16,12 @@ interface Props {
 }
 
 /** Crea el video, lo guarda en el perfil si corresponde y lo deja listo para compartir. */
-export function CrearVideo({ escenas, audio, archivo, guardar, cerrar, compartirImagen }: Props) {
+export function CrearVideo({ laminas, archivo, guardar, cerrar, compartirImagen }: Props) {
   const [avance, setAvance] = useState(0);
   const [video, setVideo] = useState<Blob | null>(null);
   const [guardado, setGuardado] = useState<'no' | 'si' | 'error'>('no');
   const [falla, setFalla] = useState('');
-  const datos = useRef({ escenas, audio, guardar });
+  const datos = useRef({ laminas, guardar });
 
   useEffect(() => {
     const control = new AbortController();
@@ -30,7 +29,7 @@ export function CrearVideo({ escenas, audio, archivo, guardar, cerrar, compartir
       try {
         if (!(await puedeCrearVideo())) throw new Error('Este navegador no puede crear el video. Ábrelo en Chrome o Safari actualizado.');
         const d = datos.current;
-        const listo = await crearVideo(d.escenas(), d.audio, setAvance, control.signal);
+        const listo = await crearVideo(d.laminas(), setAvance, control.signal);
         if (control.signal.aborted) return;
         setVideo(listo);
         if (!d.guardar) return;
@@ -72,7 +71,7 @@ export function CrearVideo({ escenas, audio, archivo, guardar, cerrar, compartir
             <div className="w-full max-w-xs h-2 rounded-full overflow-hidden" style={{ background: '#262a31' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(avance * 100)}>
               <div className="h-full" style={{ width: `${avance * 100}%`, background: '#44f3a9' }} />
             </div>
-            <p className="text-sm text-white/70 text-center">No cierres esta pantalla.</p>
+            <p className="text-sm text-white/70 text-center">Dura lo mismo que en la app. No cierres esta pantalla.</p>
           </>
         )}
       </div>
