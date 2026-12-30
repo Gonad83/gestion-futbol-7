@@ -30,6 +30,13 @@ describe('extras del wrapped', () => {
     expect(ver(0, x({ lesiones: [{ player_id: 'a', desde: '2024-05-10', hasta: '2024-06-01' }] })).extras.lesion).toBeNull();
   });
 
+  it('una lesión que venía de antes del año no nombra el 1 de enero, y volver es el titular', () => {
+    const w = ver(0, x({ lesiones: [{ player_id: 'a', desde: '2026-01-01', hasta: '2026-07-22' }] }));
+    expect(w.extras.lesion?.texto).toMatch(/^Partiste el año con una lesión/);
+    expect(w.cronica.titular).toBe('Casi un año fuera, y Ana volvió');
+    expect(ver(0, x({ lesiones: [{ player_id: 'a', desde: '2026-01-01', hasta: null }] })).extras.lesion?.texto).toMatch(/todo el año/);
+  });
+
   it('con lesión abierta la primera meta es recuperarse', () => {
     const w = ver(0, x({ lesiones: [{ player_id: 'a', desde: '2026-12-10', hasta: null }] }));
     expect(w.extras.lesion?.activa).toBe(true);

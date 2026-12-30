@@ -94,6 +94,11 @@ export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number,
   if (!resumen.jugados && extras.torneo) {
     cronica = { ...cronica, titular: `${nombreCorto(jugador)} se guardó para el torneo`, sello: { nombre: 'Carta de torneo', texto: extras.torneo.texto } };
   }
+  // Volver de una lesión larga es la noticia del año de esa persona.
+  if (extras.lesion && extras.lesion.dias >= 60 && resumen.jugados) {
+    const corto = nombreCorto(jugador);
+    cronica = { ...cronica, titular: extras.lesion.dias >= 180 ? `Casi un año fuera, y ${corto} volvió` : `Nada frenó a ${corto}: se lesionó y volvió`, sello: { nombre: extras.lesion.dias >= 180 ? 'La vuelta más larga' : 'Vuelta a la cancha', texto: 'Volver después de una lesión cuesta más que empezar. Tú lo hiciste, y el equipo volvió a contar contigo.' } };
+  }
   const metas = elegirMetas(resumen, d, jugador, cronica.rival, recibidos.length);
   const fotoDe = (id?: string) => d.jugadores.find((j) => j.id === id)?.photo_url || null;
   return {
