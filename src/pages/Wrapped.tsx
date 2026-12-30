@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabase';
-import { cargarTemporada, cargarVotos } from '../lib/api/temporada';
+import { cargarExtras, cargarTemporada, cargarVotos } from '../lib/api/temporada';
+import type { ExtrasT } from '../lib/extras';
 import { filasTarjeta, type DatosTemporada } from '../lib/temporada';
 import { anioWrapped, armarWrapped, type VotoT } from '../lib/wrapped';
 import { compartirImagen, dibujarTarjeta } from '../lib/tarjetaImagen';
@@ -23,6 +24,7 @@ export default function Wrapped() {
 
   const [datos, setDatos] = useState<DatosTemporada | null>(null);
   const [votos, setVotos] = useState<VotoT[]>([]);
+  const [extras, setExtras] = useState<ExtrasT>();
   const [equipo, setEquipo] = useState('');
   const [error, setError] = useState(false);
   const [intento, setIntento] = useState(0);
@@ -36,11 +38,15 @@ export default function Wrapped() {
       cargarTemporada(teamId, new Date(anio, 0, 1).toISOString()),
       supabase.from('team_settings').select('team_name').eq('id', teamId).maybeSingle(),
     ])
-      // Si los votos no cargan, el resto del Wrapped se muestra igual.
-      .then(async ([d, e]) => [d, e, await cargarVotos(d.partidos.map((p) => p.id)).catch(() => [])] as const)
-      .then(([d, e, v]) => {
+      // Si los votos o lo demás no carga, el resto del Wrapped se muestra igual.
+      .then(async ([d, e]) => [d, e, ...await Promise.all([
+        cargarVotos(d.partidos.map((p) => p.id)).catch(() => []),
+        cargarExtras(teamId, anio, d).catch(() => undefined),
+      ])] as const)
+      .then(([d, e, v, x]) => {
         if (!vivo) return;
         setVotos(v);
+        setExtras(x);
         setDatos(d);
         setEquipo(e.data?.team_name || 'MiClubPro');
       })
@@ -50,7 +56,7 @@ export default function Wrapped() {
 
   const id = (isAdmin && elegido) || playerProfile?.id || '';
   const jugador = datos?.jugadores.find((j) => j.id === id);
-  const wrapped = useMemo(() => (datos && jugador ? armarWrapped(datos, jugador, anio, votos) : null), [datos, jugador, anio, votos]);
+  const wrapped = useMemo(() => (datos && jugador ? armarWrapped(datos, jugador, anio, votos, extras) : null), [datos, jugador, anio, votos, extras]);
   const nombre = jugador ? jugador.nickname || jugador.name : '';
   const corto = jugador ? jugador.nickname || jugador.name.split(' ')[0] : '';
   const cerrar = useCallback(() => navigate('/dashboard'), [navigate]);

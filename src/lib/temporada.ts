@@ -8,12 +8,12 @@
  *  - resumenTemporada: el "wrapped" del año de un jugador.
  */
 
-export interface PartidoT { id: string; date: string; goles_a: number | null; goles_b: number | null }
+export interface PartidoT { id: string; date: string; goles_a: number | null; goles_b: number | null; match_type?: string | null }
 export interface AsistenciaT { match_id: string; player_id: string; status: string; updated_at: string | null }
 export interface ArmadoT { match_id: string; a: string[]; b: string[] }
 export interface StatT { match_id: string; player_id: string; equipo: string | null; goles: number; asistencias: number }
-export interface MvpT { match_id: string; player_id: string }
-export interface JugadorT { id: string; name: string; nickname?: string | null; rating?: number | null; created_at?: string | null; status?: string | null; position?: string | null; photo_url?: string | null }
+export interface MvpT { match_id: string; player_id: string; vote_count?: number | null; week_date?: string | null }
+export interface JugadorT { id: string; name: string; nickname?: string | null; rating?: number | null; created_at?: string | null; status?: string | null; position?: string | null; photo_url?: string | null; secondary_position?: string | null; match_role?: string | null; birth_date?: string | null; forma?: number | null; tecnica?: number | null; vision?: number | null; defensa?: number | null; ataque?: number | null }
 
 /** Partidos deportivos ya jugados, en cualquier orden; el resto también en bruto. */
 export interface DatosTemporada {

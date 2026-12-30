@@ -21,6 +21,11 @@ export interface DatosWrapped {
   momentos: { fecha: string; titulo: string; texto: string }[];
   socio: string; socioVeces: number;
   rival: string; rivalVeces: number;
+  semanas: { fecha: string; votos: number }[]; // Jugador de la Semana
+  semanasLider: boolean;
+  lesion: { titulo: string; texto: string } | null;
+  torneo: { titulo: string; texto: string } | null;
+  ficha: { etiqueta: string; valor: string }[];
   metas: string[];
   foto: string; // https o vacío
 }
@@ -35,7 +40,7 @@ const COLOR = {
 
 export function templateWrapped(d: DatosWrapped) {
   const [fondo, tinta] = COLOR[d.linea];
-  const jugo = d.jugados > 0;
+  const jugo = d.jugados > 0 || d.torneo !== null;
   const cifras = [
     d.jugados ? [d.jugados, d.jugados === 1 ? 'partido' : 'partidos'] : null,
     d.goles ? [d.goles, d.goles === 1 ? 'gol' : 'goles'] : null,
@@ -76,8 +81,16 @@ export function templateWrapped(d: DatosWrapped) {
     <p style="margin:0 0 8px;font-size:0;line-height:0;">${d.puntos.map((p) => `<span style="display:inline-block;width:12px;height:12px;margin:0 5px 6px 0;border-radius:6px;background:${p ? fondo : '#353b45'};"></span>`).join('')}</p>
     <p style="margin:0;color:#a9b0ba;font-size:13px;line-height:1.45;">Tu año, partido a partido. Los de color son los que jugaste.</p>` : parrafo('Todo gran regreso parte con un “confirmo”. Te esperamos.')}
   </td></tr>
+  ${d.semanas.length ? `<tr><td style="padding:0 28px 30px;"><div style="padding:20px;border-radius:14px;background:#ffd700;color:#2e2500;">
+    <p style="margin:0 0 10px;font-size:22px;line-height:1.15;font-weight:900;">Jugador de la Semana${d.semanas.length > 1 ? `, ${d.semanas.length} veces` : ''}</p>
+    ${d.semanas.map((s) => `<p style="margin:0 0 4px;font-size:16px;line-height:1.45;font-weight:700;">${s.fecha}, con ${s.votos} ${s.votos === 1 ? 'voto' : 'votos'}</p>`).join('')}
+    ${d.semanasLider ? '<p style="margin:10px 0 0;font-size:15px;line-height:1.45;">Nadie en el equipo lo ganó más veces que tú.</p>' : ''}
+  </div></td></tr>` : ''}
+  ${d.lesion ? seccion(d.lesion.titulo, parrafo(d.lesion.texto)) : ''}
   ${d.momentos.length ? seccion(d.momentos.length > 1 ? 'Fechas para guardar' : 'Una fecha para guardar', d.momentos.map((m) => `<p style="margin:0 0 14px;color:#d5d9de;font-size:16px;line-height:1.5;"><span style="color:#a9b0ba;font-size:14px;">${m.fecha.charAt(0).toUpperCase()}${m.fecha.slice(1)}</span><br><strong style="color:#ffffff;">${m.titulo}.</strong> ${m.texto}</p>`).join('')) : ''}
+  ${d.torneo ? seccion(d.torneo.titulo, parrafo(d.torneo.texto)) : ''}
   ${gente.length ? seccion('Con quién y contra quién', gente.map(parrafo).join('')) : ''}
+  ${d.ficha.length ? seccion('Tu ficha del año', d.ficha.map((f) => `<p style="margin:0 0 10px;color:#ffffff;font-size:16px;line-height:1.4;"><span style="color:#a9b0ba;font-size:14px;">${f.etiqueta}</span><br>${f.valor.charAt(0).toUpperCase()}${f.valor.slice(1)}</p>`).join('')) : ''}
   ${jugo ? seccion(`Si tu ${d.anio} tuviera un nombre: ${d.sello}`, parrafo(d.gracias)) : ''}
   ${seccion(`Tus desafíos para el ${d.anio + 1}`, d.metas.map((m) => `<p style="margin:0 0 8px;padding:12px 16px;border-radius:10px;background:#262a31;color:#ffffff;font-size:16px;line-height:1.4;font-weight:700;">${m}</p>`).join(''))}
   <tr><td style="padding:0 28px 32px;">

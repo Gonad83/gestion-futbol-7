@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Pause, Play, RotateCcw, Share2, Volume2, VolumeX, X } from 'lucide-react';
 import { plural } from '../../lib/temporada';
+import { diaDe } from '../../lib/extras';
 import type { Wrapped } from '../../lib/wrapped';
 import duraciones from '../../lib/wrappedVoz.json';
 import { Sonido } from './sonido';
@@ -74,14 +75,15 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
     </>
   ) });
 
-  if (r.jugados === 0) {
+  const x = w.extras;
+  if (r.jugados === 0 && !x.torneo) {
     l.push({ id: 'sin-partidos', tono: 'noche', trazo: 'area', voz: 'sin-partidos', contenido: (
       <>
         <h2 className="wr-titulo">Este año no coincidimos en la cancha</h2>
         <p className="wr-texto mt-4 opacity-80">Pasa: trabajo, lesiones, la vida. Tu lugar en el equipo sigue siendo tuyo.</p>
       </>
     ) });
-  } else {
+  } else if (r.jugados > 0) {
     l.push({ id: 'partidos', tono: 'noche', trazo: 'corner', voz: 'partidos', contenido: (
       <>
         <Cuenta hasta={r.jugados} acento />
@@ -135,13 +137,13 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
   if (w.mejor) {
     const m = w.mejor;
     const aporte = [m.goles && plural(m.goles, 'gol', 'goles'), m.asistencias && plural(m.asistencias, 'asistencia', 'asistencias')].filter(Boolean).join(' y ');
-    const x = m.marcador;
+    const marcador = m.marcador;
     l.push({ id: 'mejor', tono: 'oro', trazo: 'corner', voz: 'mejor', contenido: (
       <>
         <p className="wr-texto">Tu mejor partido fue el {fechaLarga(m.fecha)}</p>
         <h2 className="wr-titulo mt-2" style={{ fontSize: '3.25rem' }}>{aporte}</h2>
         <p className="wr-texto mt-5">
-          {x && (x.propios > x.rivales ? `Tu equipo ganó ${x.propios} a ${x.rivales}. ` : x.propios === x.rivales ? `Empataron ${x.propios} a ${x.rivales}, y diste todo. ` : 'El resultado no acompañó, pero tú sí. ')}
+          {marcador && (marcador.propios > marcador.rivales ? `Tu equipo ganó ${marcador.propios} a ${marcador.rivales}. ` : marcador.propios === marcador.rivales ? `Empataron ${marcador.propios} a ${marcador.rivales}, y diste todo. ` : 'El resultado no acompañó, pero tú sí. ')}
           {m.mvp && 'Y te eligieron MVP.'}
         </p>
       </>
@@ -182,7 +184,7 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
         <h2 className="wr-titulo">{votos === 1 ? 'voto de tus compañeros' : 'votos de tus compañeros'}</h2>
         <p className="wr-texto mt-5">
           {votos === 1 ? 'Alguien terminó el partido pensando que la figura fuiste tú.' : `En ${plural(enPartidos, 'partido', 'partidos distintos')}, alguien pensó que la figura fuiste tú.`}
-          {r.mvps > 0 && ` Y ${plural(r.mvps, 'vez', 'veces')} fuiste MVP.`}
+          
         </p>
       </>
     ) });
@@ -192,6 +194,41 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
         <Cuenta hasta={r.mvps} />
         <h2 className="wr-titulo">{r.mvps === 1 ? 'vez MVP del partido' : 'veces MVP del partido'}</h2>
         <p className="wr-texto mt-5">Lo decidieron quienes jugaron contigo. No hay mejor premio.</p>
+      </>
+    ) });
+  }
+
+  if (x.semanas.length > 0) {
+    l.push({ id: 'semana', tono: 'oro', trazo: 'area', ovacion: true, contenido: (
+      <>
+        <Foto url={w.foto} nombre={nombre} />
+        <h2 className="wr-titulo mt-5">Jugador de la Semana{x.semanas.length > 1 && `, ${x.semanas.length} veces`}</h2>
+        <ul className="mt-5 space-y-2">
+          {x.semanas.map((s) => (
+            <li key={s.partido} className="wr-texto rounded-2xl px-4 py-3 flex justify-between gap-3" style={{ background: 'rgba(58,37,0,.12)' }}>
+              <span>{diaDe(s.semana)}</span><span>{plural(s.votos, 'voto', 'votos')}</span>
+            </li>
+          ))}
+        </ul>
+        {x.semanasLider && <p className="wr-texto mt-5">Nadie en el equipo lo ganó más veces que tú.</p>}
+      </>
+    ) });
+  }
+
+  if (x.lesion) {
+    l.push({ id: 'lesion', tono: 'noche', trazo: 'area', contenido: (
+      <>
+        <h2 className="wr-titulo" style={{ color: 'var(--wr-acento)' }}>{x.lesion.titulo}</h2>
+        <p className="wr-texto mt-5">{x.lesion.texto}</p>
+      </>
+    ) });
+  }
+
+  if (x.torneo) {
+    l.push({ id: 'torneo', tono: 'verde', trazo: 'corner', contenido: (
+      <>
+        <h2 className="wr-titulo">{x.torneo.titulo}</h2>
+        <p className="wr-texto mt-5">{x.torneo.texto}</p>
       </>
     ) });
   }
@@ -238,6 +275,22 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
     ) });
   }
 
+  if (x.ficha.length > 1) {
+    l.push({ id: 'ficha', tono: 'noche', trazo: 'centro', contenido: (
+      <>
+        <h2 className="wr-titulo">Tu ficha del año</h2>
+        <dl className="mt-6 space-y-3">
+          {x.ficha.map((f) => (
+            <div key={f.etiqueta}>
+              <dt className="text-sm font-bold" style={{ color: 'var(--wr-acento)' }}>{f.etiqueta}</dt>
+              <dd className="text-base font-semibold leading-snug first-letter:uppercase">{f.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    ) });
+  }
+
   l.push({ id: 'sello', tono: 'noche', trazo: 'corner', voz: 'sello', contenido: (
     <>
       <p className="wr-texto">Si tu {r.anio} tuviera un nombre, sería</p>
@@ -246,11 +299,11 @@ function armarLaminas(w: Wrapped, nombre: string, corto: string, equipo: string)
     </>
   ) });
 
-  if (r.jugados > 0) {
+  if (r.jugados > 0 || x.torneo) {
     l.push({ id: 'gracias', tono: w.foto ? 'noche' : 'oro', trazo: 'centro', voz: 'gracias', fondo: w.foto, contenido: (
       <>
         <h2 className="wr-titulo" style={{ fontSize: letra(corto, 3.25) }}>Gracias, {corto}</h2>
-        <p className="wr-texto mt-4">{w.cronica.gracias.replace(/^Gracias por/, 'Por')} {equipo} es mejor porque estás tú.</p>
+        <p className="wr-texto mt-4">{(w.cronica.gracias || 'Gracias por estar cuando el equipo te necesitó.').replace(/^Gracias por/, 'Por')} {equipo} es mejor porque estás tú.</p>
       </>
     ) });
   }
@@ -389,7 +442,7 @@ export function Historia({ wrapped, nombre, corto, equipo, compartiendo, onCompa
     onClick: (e: React.MouseEvent) => { if (e.detail === 0 || Date.now() - desde.current < 350) ir(paso); },
   });
 
-  const dura = Math.max(actual.id === 'momentos' ? 12000 : 7000, (actual.voz ? duraciones[actual.voz] : 0) + (actual.ovacion ? 3000 : 2300));
+  const dura = Math.max(actual.id === 'momentos' || actual.id === 'ficha' ? 12000 : 7000, (actual.voz ? duraciones[actual.voz] : 0) + (actual.ovacion ? 3000 : 2300));
 
   return (
     <div className="wr-fondo">

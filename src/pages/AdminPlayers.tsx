@@ -1,6 +1,7 @@
 import { modoCobroDe, pagaCuota } from '../lib/cobro';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SugerenciasNivel } from './admin/SugerenciasNivel';
+import { LesionesJugador } from './admin/LesionesJugador';
 import { pedirWrapped } from './admin/enviarWrapped';
 import { anioWrapped, enTemporadaDeWrapped } from '../lib/wrapped';
 import { format } from 'date-fns';
@@ -515,6 +516,7 @@ function HojaJugador({ jugador: j, hayPartido, cerrar, cambiarEstado, cambiarRol
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-white/60 mb-1.5">Estado</p>
             <Segmentado etiqueta="Estado" valor={j.status} cambiar={cambiarEstado} opciones={ESTADOS.map(e => ({ valor: e.valor, texto: e.valor, activo: e.activo }))} />
+            <LesionesJugador key={j.status} jugadorId={j.id} />
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-white/60 mb-1.5">Rol en el equipo</p>

@@ -4,7 +4,8 @@
  * lo que está en cero no aparece, y todo termina mirando al próximo año.
  */
 import { companerosDelAnio, mejorPartido, partidosDelAnio, resumenTemporada, type DatosTemporada, type JugadorT, type MejorPartido, type ResumenTemporada } from './temporada.ts';
-import { cronicaDe, mayuscula, type Cronica } from './cronica.ts';
+import { armarExtras, type Extras, type ExtrasT } from './extras.ts';
+import { cronicaDe, mayuscula, nombreCorto, type Cronica } from './cronica.ts';
 
 export interface VotoT { match_id: string; voted_player_id: string | null }
 
@@ -23,6 +24,7 @@ export interface Wrapped {
   fotoRival: string | null;
   sello: Cronica['sello'];          // no se repite dentro del equipo
   cronica: Cronica;                 // lo que solo le pasó a este jugador
+  extras: Extras;
   metas: string[];                  // para el año siguiente
   mensaje: string;
 }
@@ -75,7 +77,7 @@ function elegirMensaje(r: ResumenTemporada, linea: Cronica['linea']): string {
 
 const SIN_VOTOS: VotoT[] = [];
 
-export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number, votos: VotoT[] = SIN_VOTOS): Wrapped {
+export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number, votos: VotoT[] = SIN_VOTOS, mas?: ExtrasT): Wrapped {
   const resumen = resumenTemporada(d, jugador, anio);
   if (resumen.socio) resumen.socio.nombre = mayuscula(resumen.socio.nombre);
   const partidos = partidosDelAnio(d, jugador, anio);
@@ -86,7 +88,13 @@ export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number,
   const equipo = d.jugadores.map((j) => resumenTemporada(d, j, anio));
   const puestoGoles = podio(resumen.goles, equipo.map((e) => e.goles));
   const puestoAsistencias = podio(resumen.asistencias, equipo.map((e) => e.asistencias));
-  const cronica = cronicaDe(d, jugador, anio, votos);
+  const extras = armarExtras(d, jugador, anio, mas);
+  let cronica = cronicaDe(d, jugador, anio, votos);
+  // Sin partidos en la semana pero con torneo: su año sí tuvo cancha.
+  if (!resumen.jugados && extras.torneo) {
+    cronica = { ...cronica, titular: `${nombreCorto(jugador)} se guardó para el torneo`, sello: { nombre: 'Carta de torneo', texto: extras.torneo.texto } };
+  }
+  const metas = elegirMetas(resumen, d, jugador, cronica.rival, recibidos.length);
   const fotoDe = (id?: string) => d.jugadores.find((j) => j.id === id)?.photo_url || null;
   return {
     resumen, partidos, porMes, puestoGoles, puestoAsistencias,
@@ -99,7 +107,8 @@ export function armarWrapped(d: DatosTemporada, jugador: JugadorT, anio: number,
     fotoRival: fotoDe(cronica.rival?.id),
     sello: cronica.sello,
     cronica,
-    metas: elegirMetas(resumen, d, jugador, cronica.rival, recibidos.length),
+    extras,
+    metas: extras.lesion?.activa ? ['Recuperarte con calma y volver con todo', ...metas].slice(0, 3) : metas,
     mensaje: elegirMensaje(resumen, cronica.linea),
   };
 }

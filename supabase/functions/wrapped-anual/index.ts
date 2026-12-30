@@ -16,8 +16,9 @@
  * Los cálculos son los mismos de la app (src/lib): el correo y la historia siempre coinciden.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { cargarTemporada, cargarVotos } from '../../../src/lib/temporadaDatos.ts';
+import { cargarExtras, cargarTemporada, cargarVotos } from '../../../src/lib/temporadaDatos.ts';
 import { anioWrapped, armarWrapped } from '../../../src/lib/wrapped.ts';
+import { diaDe } from '../../../src/lib/extras.ts';
 import { templateWrapped } from './plantilla.ts';
 
 const MINIMO_PARTIDOS = 5;
@@ -49,8 +50,9 @@ async function enviarEquipo(db: Db, equipo: { id: number; team_name: string | nu
   const partidos = datos.partidos.filter((p) => new Date(p.date).getFullYear() === anio).length;
   if (!solo && partidos < MINIMO_PARTIDOS) return { equipo: equipo.team_name, omitido: `Solo ${partidos} partidos en ${anio}` };
 
-  const [votos, fichas, previos] = await Promise.all([
+  const [votos, extras, fichas, previos] = await Promise.all([
     cargarVotos(db, datos.partidos.map((p) => p.id)),
+    cargarExtras(db, equipo.id, anio, datos),
     db.from('players').select('id, email, notify, status').eq('team_id', equipo.id).not('email', 'is', null),
     db.from('wrapped_enviados').select('player_id').eq('year', anio).in('player_id', datos.jugadores.map((j) => j.id)),
   ]);
@@ -65,9 +67,10 @@ async function enviarEquipo(db: Db, equipo: { id: number; team_name: string | nu
   const correos = destinos.flatMap((f) => {
     const jugador = datos.jugadores.find((j) => j.id === f.id);
     if (!jugador) return [];
-    const w = armarWrapped(datos, jugador, anio, votos);
+    const w = armarWrapped(datos, jugador, anio, votos, extras);
     const c = w.cronica;
     const cifras = { jugados: w.resumen.jugados, votos: w.votos.total, goles: w.resumen.goles, mvps: w.resumen.mvps, racha: w.resumen.mejorRacha };
+    const x = w.extras;
     const textos = {
       teamName: nombreEquipo, titular: c.titular, sello: c.sello.nombre, texto: c.sello.texto, gracias: c.gracias, mensaje: w.mensaje,
       socio: w.resumen.socio?.nombre ?? '', rival: c.rival?.nombre ?? '',
@@ -76,13 +79,17 @@ async function enviarEquipo(db: Db, equipo: { id: number; team_name: string | nu
       ...cifras, anio, linea: c.linea, puntos: w.partidos.map((p) => p.jugo), foto: fotoSegura(jugador.photo_url),
       ...(Object.fromEntries(Object.entries(textos).map(([k, v]) => [k, e(v)])) as typeof textos),
       socioVeces: w.resumen.socio?.veces ?? 0, rivalVeces: c.rival?.veces ?? 0,
+      semanas: x.semanas.map((s) => ({ fecha: diaDe(s.semana), votos: s.votos })), semanasLider: x.semanasLider,
+      lesion: x.lesion && { titulo: e(x.lesion.titulo), texto: e(x.lesion.texto) },
+      torneo: x.torneo && { titulo: e(x.torneo.titulo), texto: e(x.torneo.texto) },
+      ficha: x.ficha.map((f) => ({ etiqueta: e(f.etiqueta), valor: e(f.valor) })),
       momentos: c.momentos.map((m) => ({ fecha: e(m.fecha), titulo: e(m.titulo), texto: e(m.texto) })), metas: w.metas.map(e),
     });
     const { html } = armar(escapar);
     // El asunto es texto plano: va sin escapar.
     const { subject } = armar(String);
     return [{
-      id: f.id, resumen: { jugador: jugador.name, asunto: subject, sello: c.sello.nombre, ...cifras, foto: Boolean(fotoSegura(jugador.photo_url)) },
+      id: f.id, resumen: { jugador: jugador.name, asunto: subject, sello: c.sello.nombre, ...cifras, semanas: x.semanas.length, torneo: x.torneo?.partidos ?? 0, lesion: x.lesion?.titulo ?? null, ficha: x.ficha.length, foto: Boolean(fotoSegura(jugador.photo_url)) },
       correo: { from: `${nombreEquipo.replace(/[<>"\r\n]/g, '').slice(0, 60)} <noreply@miclubpro.cl>`, to: f.email.trim(), subject: subject.replace(/[\r\n]+/g, ' '), html },
     }];
   });
