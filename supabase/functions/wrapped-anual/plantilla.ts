@@ -56,6 +56,20 @@ export function templateWrapped(d: DatosWrapped) {
     d.rival ? `<strong style="color:#ffffff;">Tu clásico personal: ${d.rival}.</strong> ${d.rivalVeces} veces les tocó en equipos contrarios.` : '',
   ].filter(Boolean);
 
+  const enlace = `https://miclubpro.cl/wrapped?anio=${d.anio}`;
+  const boton = `&#9654;&#xFE0E;&nbsp; ${jugo ? 'Ver mi Wrapped' : 'Ver mi mensaje'}`;
+  // La portada de la historia, como se ve en el celular. Los correos no reproducen
+  // video: tocarla abre el Wrapped con música.
+  const pantalla = `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:330px;margin:0 auto 22px;background:#44f3a9;border:9px solid #10141a;border-radius:36px;border-collapse:separate;"><tr><td style="padding:16px 20px 24px;">
+      <a href="${enlace}" style="display:block;color:#003822;text-decoration:none;">
+        <span style="display:block;height:4px;margin:0 0 30px;border-radius:2px;background:#24a672;font-size:0;line-height:0;"><span style="display:block;width:18%;height:4px;border-radius:2px;background:#003822;"></span></span>
+        ${d.foto ? `<img src="${d.foto}" width="180" height="180" alt="" style="display:block;width:180px;height:180px;object-fit:cover;border:5px solid #003822;border-radius:95px;margin:0 0 22px;">` : ''}
+        <span style="display:block;margin:0 0 6px;color:#003822;font-size:15px;line-height:1.3;font-weight:700;">Wrapped ${d.anio}</span>
+        <span style="display:block;margin:0 0 28px;color:#003822;font-size:32px;line-height:1.06;font-weight:900;letter-spacing:-1px;">${d.titular}</span>
+        <span style="display:block;padding:15px 12px;border-radius:30px;background:#003822;color:#44f3a9;font-size:17px;line-height:1.2;font-weight:900;text-align:center;">${boton}</span>
+      </a>
+    </td></tr></table>`;
+
   return {
     subject: d.titular,
     html: `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
@@ -69,8 +83,7 @@ export function templateWrapped(d: DatosWrapped) {
       <td style="padding:7px 0;color:${tinta};font-size:12px;font-weight:700;">Resumen ${d.anio}</td>
       <td align="right" style="padding:7px 0;color:${tinta};font-size:12px;font-weight:700;">Un solo ejemplar: el tuyo</td>
     </tr></table>
-    <p style="margin:0 0 20px;color:${tinta};font-size:36px;line-height:1.05;font-weight:900;letter-spacing:-1px;">${d.titular}</p>
-    ${d.foto ? `<img src="${d.foto}" width="484" height="320" alt="" style="display:block;width:100%;height:320px;object-fit:cover;border-radius:10px;margin:0 0 18px;">` : ''}
+    ${pantalla}
     ${jugo ? `<p style="margin:0;color:${tinta};font-size:17px;line-height:1.5;font-weight:600;">${d.texto}</p>`
       : `<p style="margin:0;color:${tinta};font-size:17px;line-height:1.5;font-weight:600;">Este año no coincidimos en la cancha, y pasa. Tu lugar en el equipo sigue siendo tuyo.</p>`}
   </td></tr>
@@ -94,8 +107,9 @@ export function templateWrapped(d: DatosWrapped) {
   ${jugo ? seccion(`Si tu ${d.anio} tuviera un nombre: ${d.sello}`, parrafo(d.gracias)) : ''}
   ${seccion(`Tus desafíos para el ${d.anio + 1}`, d.metas.map((m) => `<p style="margin:0 0 8px;padding:12px 16px;border-radius:10px;background:#262a31;color:#ffffff;font-size:16px;line-height:1.4;font-weight:700;">${m}</p>`).join(''))}
   <tr><td style="padding:0 28px 32px;">
-    <a href="https://miclubpro.cl/wrapped?anio=${d.anio}" style="display:block;padding:17px;border-radius:30px;background:${fondo};color:${tinta};font-size:17px;font-weight:900;text-decoration:none;text-align:center;">${jugo ? 'Ver mi año con música' : 'Ver mi mensaje'}</a>
-    ${jugo ? `<p style="margin:20px 0 0;color:#d5d9de;font-size:15px;line-height:1.5;text-align:center;">${d.mensaje}</p>` : ''}
+    ${jugo ? `<p style="margin:0 0 20px;color:#ffffff;font-size:22px;line-height:1.25;font-weight:900;">${d.mensaje}</p>` : ''}
+    <a href="${enlace}" style="display:block;padding:17px;border-radius:30px;background:#44f3a9;color:#003822;font-size:17px;font-weight:900;text-decoration:none;text-align:center;">${boton}</a>
+    ${jugo ? '<p style="margin:14px 0 0;color:#a9b0ba;font-size:14px;line-height:1.5;text-align:center;">Ábrelo con sonido. Al final puedes crear tu video y compartirlo.</p>' : ''}
   </td></tr>
   <tr><td align="center" style="padding:16px 28px;background:#0a0e14;color:#8d949e;font-size:12px;">${d.teamName} · miclubpro.cl</td></tr>
 </table></td></tr></table>
