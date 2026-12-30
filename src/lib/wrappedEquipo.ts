@@ -12,6 +12,19 @@ import type { VotoT } from './wrapped';
 
 export interface Persona { id: string; nombre: string; foto: string | null }
 export interface Puesto extends Persona { valor: number }
+/** Lo que cada persona sumó en el año. */
+export interface Ficha extends Persona {
+  sello: string;
+  jugados: number;
+  goles: number;
+  mvps: number;
+  votos: number;
+  racha: number;
+  juntas: number;
+  socio: { nombre: string; veces: number } | null; // con quién más compartió equipo
+}
+
+export interface Dupla { a: Persona; b: Persona; veces: number }
 
 export interface WrappedEquipo {
   anio: number;
@@ -25,13 +38,14 @@ export interface WrappedEquipo {
   goleadores: Puesto[];
   presentes: Puesto[];          // quienes más jugaron
   racha: { personas: Persona[]; largo: number } | null;
-  dupla: { a: Persona; b: Persona; veces: number } | null;
+  dupla: Dupla | null;
+  otrasDuplas: Dupla[];         // las dos que siguen
   votos: number;
   figuras: { personas: Persona[]; veces: number } | null; // más veces MVP
   votados: Puesto[];
-  juntas: { cuantas: number; personas: number } | null;
+  juntas: { cuantas: number; personas: number; lista: { fecha: string; nombre: string }[] } | null;
   torneo: { titulo: string; partidos: PartidoDeEquipo[]; ganados: number; favor: number; convocados: number } | null;
-  plantel: (Persona & { sello: string })[];
+  plantel: Ficha[];
   metas: string[];
 }
 
@@ -50,7 +64,8 @@ function lideres(lista: Puesto[]): { personas: Persona[]; valor: number } | null
   return valor ? { valor, personas: lista.filter((p) => p.valor === valor).map(({ id, nombre, foto }) => ({ id, nombre, foto })) } : null;
 }
 
-function duplaDe(d: DatosTemporada, jugaron: Map<string, Set<string>>, fichas: Map<string, Persona>): WrappedEquipo['dupla'] {
+/** Quienes más veces compartieron equipo, de más a menos. */
+function duplasDe(d: DatosTemporada, jugaron: Map<string, Set<string>>, fichas: Map<string, Persona>): Dupla[] {
   const juntos = new Map<string, number>();
   // Un partido puede tener varios armados guardados: vale el último, como en temporada.ts.
   for (const [id, e] of new Map(d.armados.map((a) => [a.match_id, a]))) {
@@ -61,10 +76,10 @@ function duplaDe(d: DatosTemporada, jugaron: Map<string, Set<string>>, fichas: M
       l.forEach((a, i) => l.slice(i + 1).forEach((b) => juntos.set(`${a}|${b}`, (juntos.get(`${a}|${b}`) ?? 0) + 1)));
     }
   }
-  const [par, veces] = [...juntos].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0] ?? ['', 0];
-  if (veces < 3) return null;
-  const [a, b] = par.split('|');
-  return { a: fichas.get(a)!, b: fichas.get(b)!, veces };
+  return [...juntos].filter(([, veces]) => veces >= 3).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, 3).map(([par, veces]) => {
+    const [a, b] = par.split('|');
+    return { a: fichas.get(a)!, b: fichas.get(b)!, veces };
+  });
 }
 
 function torneoDe(t: ExtrasT['torneo'], anio: number): WrappedEquipo['torneo'] {
@@ -116,10 +131,14 @@ export function armarWrappedEquipo(d: DatosTemporada, anio: number, votos: VotoT
   const mvps = new Map<string, Set<string>>();
   d.mvps.forEach((m) => { if (ids.has(m.match_id)) mvps.set(m.player_id, (mvps.get(m.player_id) ?? new Set()).add(m.match_id)); });
 
+  const [dupla = null, ...otrasDuplas] = duplasDe({ ...d, armados: d.armados.filter((a) => ids.has(a.match_id)) }, jugaron, fichas);
   const racha = lideres(puestos((_, r) => r.mejorRacha));
   const figuras = lideres(puestos((id) => mvps.get(id)?.size ?? 0));
   const juntas = x?.eventos.filter((e) => e.event_type === 'Recreacional') ?? [];
   const deJunta = new Set(juntas.map((e) => e.id));
+  // Una vez por junta, aunque la confirmación esté repetida.
+  const aJuntas = new Map<string, Set<string>>();
+  x?.ida.forEach((a) => { if (deJunta.has(a.match_id) && fichas.has(a.player_id)) aJuntas.set(a.player_id, (aJuntas.get(a.player_id) ?? new Set()).add(a.match_id)); });
   const enTorneo = new Set(x?.torneo?.convocados.filter((c) => c.status === 'va').map((c) => c.player_id));
   const goles = partidos.reduce((s, p) => s + (p.goles_a ?? 0) + (p.goles_b ?? 0), 0);
   const promedio = Math.round(camisetas / partidos.length);
@@ -137,15 +156,18 @@ export function armarWrappedEquipo(d: DatosTemporada, anio: number, votos: VotoT
     goleadores: primeros(puestos((_, r) => r.goles), 3),
     presentes: primeros(puestos((_, r) => r.jugados), 3),
     racha: racha && racha.valor >= 3 ? { personas: racha.personas, largo: racha.valor } : null,
-    dupla: duplaDe({ ...d, armados: d.armados.filter((a) => ids.has(a.match_id)) }, jugaron, fichas),
+    dupla, otrasDuplas,
     votos: delAnio.length,
     figuras: figuras && { personas: figuras.personas, veces: figuras.valor },
     votados: primeros(puestos((id) => recibidos.get(id) ?? 0), 3),
-    juntas: juntas.length ? { cuantas: juntas.length, personas: new Set(x!.ida.filter((a) => deJunta.has(a.match_id) && fichas.has(a.player_id)).map((a) => a.player_id)).size } : null,
+    juntas: juntas.length ? { cuantas: juntas.length, personas: aJuntas.size,
+      lista: [...juntas].sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ fecha: e.date, nombre: e.description?.trim().replace(/\s+/g, ' ') || 'Junta del equipo' })) } : null,
     torneo,
     plantel: resumenes.filter(({ j, r }) => r.jugados > 0 || (torneo && enTorneo.has(j.id)))
       .sort((a, b) => b.r.jugados - a.r.jugados || a.j.name.localeCompare(b.j.name, 'es'))
-      .map(({ j, r }) => ({ ...fichas.get(j.id)!, sello: mayuscula(r.jugados ? cronicaDe(d, j, anio, votos).sello.nombre : 'Carta de torneo') })),
+      .map(({ j, r }) => ({ ...fichas.get(j.id)!, sello: mayuscula(r.jugados ? cronicaDe(d, j, anio, votos).sello.nombre : 'Carta de torneo'),
+        jugados: r.jugados, goles: r.goles, mvps: mvps.get(j.id)?.size ?? 0, votos: recibidos.get(j.id) ?? 0, racha: r.mejorRacha, juntas: aJuntas.get(j.id)?.size ?? 0,
+        socio: r.socio && r.socio.veces >= 3 ? { nombre: fichas.get(r.socio.id)?.nombre ?? r.socio.nombre, veces: r.socio.veces } : null })),
     metas,
   };
 }

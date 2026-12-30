@@ -50,6 +50,16 @@ describe('armarWrappedEquipo', () => {
     expect(filasEquipo(w).map((f) => f.etiqueta)).not.toContain('Goles');
   });
 
+  it('cada persona lleva sus números y las juntas a las que fue', () => {
+    const w = armarWrappedEquipo(datos(), 2026, [{ match_id: 'm1', voted_player_id: 'j2' }], extras({
+      eventos: [{ id: 'e1', date: '2026-05-30T15:00:00Z', event_type: 'Recreacional', description: 'Asado  final' }],
+      ida: [{ match_id: 'e1', player_id: 'j1' }, { match_id: 'e1', player_id: 'j1' }],
+    }))!;
+    expect(w.plantel[0]).toMatchObject({ nombre: 'Ana', jugados: 4, racha: 4, juntas: 1, votos: 0, socio: null });
+    expect(w.plantel[1]).toMatchObject({ nombre: 'Beto', jugados: 3, votos: 1, juntas: 0 });
+    expect(w.juntas).toMatchObject({ cuantas: 1, personas: 1, lista: [{ nombre: 'Asado final' }] });
+  });
+
   it('el torneo suma a quien solo jugó ahí', () => {
     const w = armarWrappedEquipo(datos(), 2026, [], extras({ torneo: {
       convocados: [{ player_id: 'j4', match_code: 'P4', status: 'va' }], goles: [],

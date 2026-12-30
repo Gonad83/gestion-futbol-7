@@ -3,6 +3,7 @@
 .we-caras .wr-foto { width: 52px; height: 52px; border-width: 3px; font-size: 1.35rem; animation: we-llega .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--n) * 45ms); }
 .we-puesto .wr-foto { width: 60px; height: 60px; border-width: 3px; font-size: 1.6rem; }
 .we-ficha .wr-foto { width: 68px; height: 68px; border-width: 3px; font-size: 1.75rem; border-color: var(--wr-acento); }
+.we-datos .wr-foto { width: 84px; height: 84px; font-size: 2.1rem; }
 .we-ficha { animation: we-llega .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--n) * 90ms + .2s); }
 
 /* Mosaico con las fotos de todos, detrás del agradecimiento. */
@@ -13,7 +14,7 @@
 
 @media (max-height: 600px) {
   .we-caras .wr-foto { width: 40px; height: 40px; font-size: 1rem; }
-  .we-ficha .wr-foto, .we-puesto .wr-foto { width: 48px; height: 48px; font-size: 1.2rem; }
+  .we-datos .wr-foto, .we-ficha .wr-foto, .we-puesto .wr-foto { width: 48px; height: 48px; font-size: 1.2rem; }
 }
 @keyframes we-llega { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {

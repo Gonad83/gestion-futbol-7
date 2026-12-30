@@ -2,12 +2,12 @@
 import type { CSSProperties } from 'react';
 import { diaDe } from '../../lib/extras';
 import { plural } from '../../lib/temporada';
-import type { Persona, Puesto, WrappedEquipo } from '../../lib/wrappedEquipo';
+import type { Ficha, Persona, Puesto, WrappedEquipo } from '../../lib/wrappedEquipo';
 import { Cuenta, Foto, type Lamina } from './Reproductor';
 import './equipo.css';
 
 const INICIALES = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-const POR_LAMINA = 9;
+const POR_LAMINA = 4;
 const turno = (n: number) => ({ '--n': n }) as CSSProperties;
 const unir = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}`);
 
@@ -26,6 +26,16 @@ function Podio({ puestos, uno, varios }: { puestos: Puesto[]; uno: string; vario
       ))}
     </ol>
   );
+}
+
+/** Lo que sumó una persona en el año, en renglones cortos. Lo que está en cero no se nombra. */
+function datosDe(p: Ficha): string[] {
+  const juntar = (...l: (string | false)[]) => l.filter(Boolean).join(' · ');
+  return [
+    juntar(p.jugados > 0 && plural(p.jugados, 'partido', 'partidos'), p.racha >= 3 && `${p.racha} seguidos`),
+    juntar(p.goles > 0 && plural(p.goles, 'gol', 'goles'), p.mvps > 0 && `${p.mvps} MVP`, p.votos > 0 && plural(p.votos, 'voto', 'votos'), p.juntas > 0 && plural(p.juntas, 'junta', 'juntas')),
+    p.socio ? `${p.socio.veces} veces junto a ${p.socio.nombre}` : '',
+  ].filter(Boolean);
 }
 
 function Caras({ personas }: { personas: Persona[] }) {
@@ -61,11 +71,20 @@ export function armarLaminasEquipo(w: WrappedEquipo, equipo: string): Lamina[] {
       <Cuenta hasta={w.partidos} acento />
       <h2 className="wr-titulo">{w.partidos === 1 ? 'partido juntos' : 'partidos juntos'}</h2>
       <p className="wr-texto mt-6 opacity-80">
-        Sumando a todos, nos pusimos la camiseta {plural(w.camisetas, 'vez', 'veces')}.
-        {w.lleno && ` El ${diaDe(w.lleno.fecha)} fuimos ${w.lleno.cuantos} del plantel: el día en que más llegamos.`}
+        Uno por uno, semana a semana.
       </p>
     </>
   ) });
+
+  if (w.camisetas > w.partidos) {
+    l.push({ id: 'camisetas', tono: 'verde', trazo: 'area', contenido: (
+      <>
+        <Cuenta hasta={w.camisetas} />
+        <h2 className="wr-titulo">veces nos pusimos la camiseta</h2>
+        {w.lleno && <p className="wr-texto mt-6">El {diaDe(w.lleno.fecha)} fuimos {w.lleno.cuantos} del plantel: el día en que más llegamos.</p>}
+      </>
+    ) });
+  }
 
   l.push({ id: 'meses', tono: 'azul', trazo: 'area', voz: w.partidos >= 6 ? 'mes' : undefined, contenido: (
     <>
@@ -112,6 +131,7 @@ export function armarLaminasEquipo(w: WrappedEquipo, equipo: string): Lamina[] {
             : w.racha.personas.length > 1 ? `La mejor racha del año la comparten ${unir(w.racha.personas.map((p) => p.nombre))}.`
               : `La mejor racha del año es de ${w.racha.personas[0].nombre}.`}
         </p>
+        {w.racha.personas.length <= 4 && <div className="flex mt-6">{w.racha.personas.map((p, n) => <Foto key={p.id} url={p.foto} nombre={p.nombre} className={n ? '-ml-5' : ''} />)}</div>}
       </>
     ) });
   }
@@ -124,6 +144,25 @@ export function armarLaminasEquipo(w: WrappedEquipo, equipo: string): Lamina[] {
         <p className="wr-texto">{personas.length > 1 ? 'Las figuras del año' : 'La figura del año'}</p>
         <h2 className="wr-titulo mt-1">{personas.length <= 3 ? unir(personas.map((p) => p.nombre)) : `${personas.length} figuras distintas`}</h2>
         <p className="wr-texto mt-5">{veces === 1 ? 'Una vez MVP' : `${veces} veces MVP`}{personas.length > 1 && ' cada uno'}. Nadie lo fue más en todo el año.</p>
+      </>
+    ) });
+  }
+
+  // Todos los que fueron figura alguna vez, no solo quien más.
+  const premiados = w.plantel.filter((p) => p.mvps > 0).sort((a, b) => b.mvps - a.mvps);
+  if (w.figuras && premiados.length > w.figuras.personas.length) {
+    l.push({ id: 'premiados', tono: 'noche', trazo: 'area', minimo: 8000, contenido: (
+      <>
+        <h2 className="wr-titulo" style={{ fontSize: '2rem' }}>{premiados.length} personas fueron la figura de un partido</h2>
+        <ul className="grid grid-cols-3 gap-x-2 gap-y-4 mt-6">
+          {premiados.slice(0, 12).map((p, k) => (
+            <li key={p.id} className="we-ficha flex flex-col items-center text-center min-w-0" style={turno(k)}>
+              <Foto url={p.foto} nombre={p.nombre} />
+              <span className="font-headline text-sm font-black leading-tight mt-1.5 max-w-full truncate">{p.nombre}</span>
+              <span className="text-xs font-semibold leading-tight mt-0.5" style={{ color: 'var(--wr-acento)' }}>{plural(p.mvps, 'vez', 'veces')}</span>
+            </li>
+          ))}
+        </ul>
       </>
     ) });
   }
@@ -146,6 +185,15 @@ export function armarLaminasEquipo(w: WrappedEquipo, equipo: string): Lamina[] {
         <p className="wr-texto">La dupla del año</p>
         <h2 className="wr-titulo mt-1">{a.nombre} y {b.nombre}</h2>
         <p className="wr-texto mt-5">{veces} veces en el mismo equipo. Ya se conocen de memoria.</p>
+        {w.otrasDuplas.length > 0 && (
+          <ul className="mt-5 space-y-2">
+            {w.otrasDuplas.map((o) => (
+              <li key={o.a.id + o.b.id} className="wr-texto rounded-2xl px-4 py-2.5 flex justify-between gap-3" style={{ background: 'rgba(58,37,0,.12)' }}>
+                <span className="min-w-0 truncate">{o.a.nombre} y {o.b.nombre}</span><span className="shrink-0">{o.veces}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </>
     ) });
   }
@@ -177,21 +225,36 @@ export function armarLaminasEquipo(w: WrappedEquipo, equipo: string): Lamina[] {
         <Cuenta hasta={w.juntas.cuantas} />
         <h2 className="wr-titulo">{w.juntas.cuantas === 1 ? 'tercer tiempo' : 'terceros tiempos'}</h2>
         <p className="wr-texto mt-5">{w.juntas.personas > 1 && `${w.juntas.personas} personas pasaron por la mesa. `}Lo que se conversa ahí también hace equipo.</p>
+        <ul className="mt-5 space-y-2">
+          {w.juntas.lista.slice(-4).map((j, n) => (
+            <li key={n} className="rounded-2xl px-4 py-2.5" style={{ background: 'rgba(58,37,0,.12)' }}>
+              <span className="block text-sm font-bold">{diaDe(j.fecha)}</span>
+              <span className="block text-base font-semibold leading-snug">{j.nombre}</span>
+            </li>
+          ))}
+        </ul>
       </>
     ) });
   }
 
-  // El plantel completo: cada persona con el sello que se ganó en su propio Wrapped.
-  for (let n = 0; n < w.plantel.length; n += POR_LAMINA) {
-    l.push({ id: `plantel-${n}`, tono: 'noche', trazo: 'centro', voz: n === 0 ? 'equipo-plantel' : undefined, minimo: 9000, contenido: (
+  // El plantel completo: cada persona con sus números y el sello que se ganó en su propio Wrapped.
+  // Un plantel muy grande se aprieta un poco antes que alargar la historia sin fin.
+  const paginas = Math.min(7, Math.ceil(w.plantel.length / POR_LAMINA));
+  for (let n = 0, desde = 0; n < paginas; n++) {
+    // Se reparten parejo, para que la última no quede con una sola persona.
+    const gente = w.plantel.slice(desde, desde += Math.ceil((w.plantel.length - desde) / (paginas - n)));
+    l.push({ id: `plantel-${n}`, tono: n % 2 ? 'azul' : 'noche', trazo: n % 2 ? 'area' : 'centro', voz: n === 0 ? 'equipo-plantel' : undefined, minimo: 8000, contenido: (
       <>
-        <h2 className="wr-titulo" style={{ fontSize: '2rem' }}>{n === 0 ? 'Este equipo es su gente' : 'Y también'}</h2>
-        <ul className="grid grid-cols-3 gap-x-2 gap-y-4 mt-5">
-          {w.plantel.slice(n, n + POR_LAMINA).map((p, k) => (
-            <li key={p.id} className="we-ficha flex flex-col items-center text-center min-w-0" style={turno(k)}>
+        <h2 className="wr-titulo" style={{ fontSize: '2rem' }}>{n === 0 ? 'Este equipo es su gente' : 'Nuestra gente'}</h2>
+        <ul className="mt-5 space-y-4">
+          {gente.map((p, k) => (
+            <li key={p.id} className="we-ficha we-datos flex items-center gap-4" style={turno(k * 3)}>
               <Foto url={p.foto} nombre={p.nombre} />
-              <span className="font-headline text-sm font-black leading-tight mt-1.5 max-w-full truncate">{p.nombre}</span>
-              <span className="text-xs font-semibold leading-tight mt-0.5" style={{ color: 'var(--wr-acento)' }}>{p.sello}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-headline text-2xl font-black leading-tight truncate">{p.nombre}</span>
+                <span className="block text-base font-bold leading-snug" style={{ color: 'var(--wr-acento)' }}>{p.sello}</span>
+                {datosDe(p).map((t) => <span key={t} className="block text-base font-semibold leading-snug">{t}</span>)}
+              </span>
             </li>
           ))}
         </ul>
