@@ -50,7 +50,7 @@ export default function Dashboard() {
         onCambiarPortada={isAdmin ? d.cambiarPortada : undefined} />
 
       {teamId && <TarjetaWrappedEquipo jugadores={d.stats.allPlayers} />}
-      {(d.myPlayer || isAdmin) && <TarjetaWrapped />}
+      {(d.myPlayer || isAdmin) && <TarjetaWrapped conLista={isAdmin} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
         <div className="lg:col-span-3 space-y-5">

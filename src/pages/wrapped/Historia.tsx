@@ -14,7 +14,7 @@ interface Props {
   detenida: boolean;
   onCompartir: () => void;
   onCerrar: () => void;
-  /** Para el capitán: elegir de quién ver el Wrapped. */
+  /** Para el capitán: ir a la lista de todos. */
   selector?: ReactNode;
 }
 

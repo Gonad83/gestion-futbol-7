@@ -28,6 +28,7 @@
 .wr-foto img { width: 100%; height: 100%; object-fit: cover; }
 .wr-foto-grande { width: 208px; height: 208px; border-width: 6px; font-size: 6rem; }
 .wr-foto-chica { width: 84px; height: 84px; font-size: 2.25rem; border-color: var(--wr-acento); }
+.wr-foto-lista { width: 60px; height: 60px; border-width: 2px; font-size: 1.5rem; }
 
 /* Lámina de gracias: la foto llena la pantalla y se acerca lento. */
 .wr-retrato, .wr-retrato::after { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

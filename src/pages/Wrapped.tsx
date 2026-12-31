@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Users } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabase';
 import { cargarExtras, cargarTemporada, cargarVotos } from '../lib/api/temporada';
@@ -12,10 +13,11 @@ import { guardarVideo } from '../lib/api/videoWrapped';
 import { CrearVideo } from './wrapped/CrearVideo';
 import { Historia } from './wrapped/Historia';
 import { laminasVideo } from './wrapped/laminas';
+import { ListaWrapped } from './wrapped/ListaWrapped';
 
 /**
  * Wrapped del año (/wrapped, con ?anio= opcional). Cada jugador ve el suyo; el
- * capitán además puede abrir el de cualquiera del plantel para compartírselo.
+ * capitán además tiene la lista de todos (?todos=1) y abre el de cualquiera (?jugador=).
  */
 export default function Wrapped() {
   const { playerProfile, teamId, isAdmin } = useAuth();
@@ -31,7 +33,6 @@ export default function Wrapped() {
   const [equipo, setEquipo] = useState('');
   const [error, setError] = useState(false);
   const [intento, setIntento] = useState(0);
-  const [elegido, setElegido] = useState('');
   // Desde el perfil se llega con ?video=1, directo a crearlo.
   const [conVideo, setConVideo] = useState(parametros.get('video') === '1');
 
@@ -58,12 +59,15 @@ export default function Wrapped() {
     return () => { vivo = false; };
   }, [teamId, anio, intento]);
 
-  const id = (isAdmin && elegido) || playerProfile?.id || '';
+  const elegido = isAdmin ? parametros.get('jugador') : null;
+  const lista = `/wrapped?anio=${anio}&todos=1`;
+  const id = elegido || playerProfile?.id || '';
   const jugador = datos?.jugadores.find((j) => j.id === id);
   const wrapped = useMemo(() => (datos && jugador ? armarWrapped(datos, jugador, anio, votos, extras) : null), [datos, jugador, anio, votos, extras]);
   const nombre = jugador ? jugador.nickname || jugador.name : '';
   const corto = jugador ? jugador.nickname || jugador.name.split(' ')[0] : '';
-  const cerrar = useCallback(() => navigate('/dashboard'), [navigate]);
+  // Si vino de la lista, cerrar lo devuelve a ella para ver el siguiente.
+  const cerrar = useCallback(() => navigate(elegido ? lista : '/dashboard'), [navigate, elegido, lista]);
 
   const cerrarVideo = useCallback(() => setConVideo(false), []);
   const compartirComoImagen = async () => {
@@ -79,21 +83,19 @@ export default function Wrapped() {
     }
   };
 
-  const selector = isAdmin && datos ? (
-    <label className="block text-sm font-semibold text-white/70">
-      Ver el Wrapped de
-      <select className="input-field bg-slate-900 mt-1.5" value={id} onChange={(e) => setElegido(e.target.value)}>
-        {!jugador && <option value="">Elige un jugador</option>}
-        {[...datos.jugadores].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
-      </select>
-    </label>
+  const verTodos = isAdmin ? (
+    <Link to={lista} className="w-full h-12 rounded-full font-bold flex items-center justify-center gap-2" style={{ background: '#ffd08b', color: '#3a2500' }}>
+      <Users size={18} /> Ver los de todos
+    </Link>
   ) : null;
+
+  if (isAdmin && datos && (parametros.has('todos') || !jugador)) return <ListaWrapped datos={datos} votos={votos} extras={extras} anio={anio} />;
 
   if (wrapped) {
     // Con otra key la historia parte de nuevo al cambiar de jugador.
     return (
       <>
-        <Historia key={`${id}-${anio}`} wrapped={wrapped} nombre={nombre} corto={corto} equipo={equipo} detenida={conVideo} onCompartir={() => setConVideo(true)} onCerrar={cerrar} selector={selector} />
+        <Historia key={`${id}-${anio}`} wrapped={wrapped} nombre={nombre} corto={corto} equipo={equipo} detenida={conVideo} onCompartir={() => setConVideo(true)} onCerrar={cerrar} selector={verTodos} />
         {conVideo && teamId && <CrearVideo laminas={() => laminasVideo(wrapped, nombre, corto, equipo)} archivo={`wrapped-${anio}.mp4`} guardar={(v) => guardarVideo(teamId, id, anio, v)} cerrar={cerrarVideo} compartirImagen={compartirComoImagen} />}
       </>
     );
@@ -111,7 +113,7 @@ export default function Wrapped() {
       ) : (
         <>
           <h1 className="font-headline text-2xl font-black text-white">Wrapped {anio}</h1>
-          {selector ?? <p className="text-white/70 max-w-sm">Tu cuenta no está vinculada a ningún jugador. Pídele a tu capitán que registre tu correo en la plantilla.</p>}
+          <p className="text-white/70 max-w-sm">Tu cuenta no está vinculada a ningún jugador. Pídele a tu capitán que registre tu correo en la plantilla.</p>
         </>
       )}
       {(error || datos || !teamId) && <button type="button" onClick={cerrar} className="h-11 px-4 text-sm font-bold text-white/70 cursor-pointer">Volver al inicio</button>}
